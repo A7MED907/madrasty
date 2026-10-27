@@ -26,16 +26,50 @@ interface PostCardProps {
 }
 
 /**
- * Computes a stable, deterministic slight rotation angle between -1.5deg and 1.5deg
+ * Simple deterministic hash from a string id.
  */
-export function getDeterministicRotation(id: string): number {
+function hashId(id: string): number {
   let hash = 0;
   for (let i = 0; i < id.length; i++) {
     hash = (hash << 5) - hash + id.charCodeAt(i);
     hash |= 0;
   }
-  const normalized = (Math.abs(hash) % 301) / 100 - 1.5;
-  return Math.round(normalized * 10) / 10;
+  return Math.abs(hash);
+}
+
+/**
+ * Computes a stable, deterministic slight rotation angle between -1.5deg and 1.5deg.
+ * Excludes the dead zone between -0.4 and 0.4 so cards never look perfectly straight.
+ */
+export function getDeterministicRotation(id: string): number {
+  const h = hashId(id);
+  // Map to 0..21 (22 steps), then convert to angle avoiding dead zone
+  const bucket = h % 22;
+  // 0..10 -> negative side: -1.5 to -0.5 (11 steps)
+  // 11..21 -> positive side: 0.5 to 1.5 (11 steps)
+  let angle: number;
+  if (bucket <= 10) {
+    angle = -1.5 + (bucket / 10) * 1.0; // -1.5 to -0.5
+  } else {
+    angle = 0.5 + ((bucket - 11) / 10) * 1.0; // 0.5 to 1.5
+  }
+  return Math.round(angle * 10) / 10;
+}
+
+/**
+ * Deterministic pin horizontal offset between -12px and +12px.
+ */
+function getPinOffsetX(id: string): number {
+  const h = hashId(id + '_pinX');
+  return (h % 25) - 12; // -12 to +12
+}
+
+/**
+ * Deterministic pin tilt between -15deg and +15deg.
+ */
+function getPinTilt(id: string): number {
+  const h = hashId(id + '_pinT');
+  return (h % 31) - 15; // -15 to +15
 }
 
 const paperStyles: Record<
@@ -105,6 +139,8 @@ export default function PostCard({
   const style = paperStyles[post.category] || paperStyles.suggestion;
   const categoryLabel = t.categories[post.category] || post.category;
   const rotationAngle = getDeterministicRotation(post.id);
+  const pinOffsetX = getPinOffsetX(post.id);
+  const pinTilt = getPinTilt(post.id);
   const isResolved = Boolean(resolvedAt);
 
   const handleToggleLike = async () => {
@@ -207,14 +243,21 @@ export default function PostCard({
   return (
     <article
       style={{
-        transform: `rotate(${rotationAngle}deg)`,
-      }}
-      className={`relative rounded-2xl border ${style.border} ${style.bg} p-5 sm:p-6 paper-shadow transition-transform duration-200 hover:rotate-0 hover:paper-shadow-lifted ${
+        '--card-tilt': `${rotationAngle}deg`,
+        transform: `rotate(var(--card-tilt))`,
+      } as React.CSSProperties}
+      className={`relative rounded-2xl border ${style.border} ${style.bg} p-5 sm:p-6 paper-shadow transition-shadow duration-200 hover:paper-shadow-lifted ${
         isResolved ? 'opacity-90' : ''
       }`}
     >
-      {/* Clean Round Thumbtack at top center */}
-      <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
+      {/* Clean Round Thumbtack at top center with slight offset and tilt */}
+      <div
+        className="absolute -top-3 z-20"
+        style={{
+          left: `calc(50% + ${pinOffsetX}px)`,
+          transform: `translateX(-50%) rotate(${pinTilt}deg)`,
+        }}
+      >
         <Pushpin color={style.pinColor} />
       </div>
 
