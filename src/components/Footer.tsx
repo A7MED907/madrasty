@@ -17,10 +17,6 @@ export default function Footer() {
           {brand.creator.name}
         </a>
       </p>
-      <p className="text-[11px] text-[#6E6B63]/80">
-        مشروع مفتوح المصدر تحت ترخيص{' '}
-        <span className="font-semibold text-[#2B2A26]">MIT License</span>
-      </p>
     </footer>
   );
 }
