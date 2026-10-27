@@ -26,33 +26,27 @@ interface PostCardProps {
 }
 
 /**
- * Simple deterministic hash from a string id.
+ * FNV-1a hash — great avalanche for short similar strings like 'p-1', 'p-2'.
  */
 function hashId(id: string): number {
-  let hash = 0;
+  let h = 0x811c9dc5; // FNV offset basis
   for (let i = 0; i < id.length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash |= 0;
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 0x01000193); // FNV prime
   }
-  return Math.abs(hash);
+  return h >>> 0; // unsigned 32-bit
 }
 
 /**
  * Computes a stable, deterministic slight rotation angle between -1.5deg and 1.5deg.
  * Excludes the dead zone between -0.4 and 0.4 so cards never look perfectly straight.
+ * Uses bit 0 for direction (left/right) and remaining bits for magnitude.
  */
 export function getDeterministicRotation(id: string): number {
   const h = hashId(id);
-  // Map to 0..21 (22 steps), then convert to angle avoiding dead zone
-  const bucket = h % 22;
-  // 0..10 -> negative side: -1.5 to -0.5 (11 steps)
-  // 11..21 -> positive side: 0.5 to 1.5 (11 steps)
-  let angle: number;
-  if (bucket <= 10) {
-    angle = -1.5 + (bucket / 10) * 1.0; // -1.5 to -0.5
-  } else {
-    angle = 0.5 + ((bucket - 11) / 10) * 1.0; // 0.5 to 1.5
-  }
+  const goRight = (h & 1) === 1;              // 50/50 left or right
+  const magnitude = 0.5 + ((h >>> 1) % 1000) / 999; // 0.5 to 1.5
+  const angle = goRight ? magnitude : -magnitude;
   return Math.round(angle * 10) / 10;
 }
 
