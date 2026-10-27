@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <!-- Rounded App Background -->
+  <rect width="512" height="512" rx="128" fill="#5B6B3A"/>
+  
+  <!-- Subtle Paper Sheet Inside -->
+  <rect x="76" y="96" width="360" height="340" rx="36" fill="#F6F1E7" transform="rotate(-1.5 256 266)"/>
+  
+  <!-- Pushpin at Top Center -->
+  <circle cx="256" cy="80" r="18" fill="#E0654B"/>
+  <ellipse cx="256" cy="94" rx="28" ry="10" fill="#E0654B"/>
+  <circle cx="256" cy="76" r="6" fill="#FFFFFF" opacity="0.6"/>
+  
+  <!-- Stylized Arabic Wordmark Letter "مـ" -->
+  <path d="M310 260C310 215 275 190 230 190C185 190 150 215 150 260C150 295 178 318 215 320L130 320C118 320 110 328 110 340C110 352 118 360 130 360L360 360C372 360 380 352 380 340C380 328 372 320 360 320L250 320C285 315 310 292 310 260ZM230 282C205 282 188 270 188 252C188 234 205 222 230 222C255 222 272 234 272 252C272 270 255 282 230 282Z" fill="#5B6B3A"/>
+</svg>

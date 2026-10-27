@@ -1,36 +1,182 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# مدرستي (Madrasty) 🏫📌
 
-## Getting Started
+> **منصة حائط مدرسية مفتوحة المصدر، تفاعلية وفائقة السرعة للمجتمع المدرسي.**  
+> مصممة بمفهوم **Mobile-First للطلاب** و **Desktop-First للإدارة المدرسية**، وتدعم اللغتين العربية (RTL) والإنجليزية (LTR)، مع رقابة ذكية بالذكاء الاصطناعي (Gemini AI) وبوابة دوام مدرسي آلية.
 
-First, run the development server:
+[![License: MIT](https://img.shields.io/badge/License-MIT-olive.svg)](LICENSE)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16%20(App%20Router)-black)](https://nextjs.org/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-38bdf8)](https://tailwindcss.com/)
+[![Supabase](https://img.shields.io/badge/Database-Supabase%20Postgres-3ecf8e)](https://supabase.com/)
+[![Made by Ahmed codes](https://img.shields.io/badge/Made%20by-Ahmed%20codes-5B6B3A)](https://ahmedcodes.online)
 
+---
+
+## 🌟 مميزات المنصة الرئيسية
+
+### 1. 📌 حائط المدرسة التفاعلي (School Bulletin Board)
+- **تصميم ورقي واقعي أنيق**: بطاقات ورقية بألوان دافئة تُميز الأقسام (مفقودات = أصفر ناعم، شكاوى = تيراكوتا هادئ، مقترحات = أخضر مريمي) مع دبابيس ملونة وزوايا ميلان عشوائية محسوبة لكل منشور.
+- **تفاعل الإعجاب الحي**: زر تفاعل سلس مع تأثير ارتدادي لطيف وتحديث فوري متفائل (Optimistic UI).
+- **خوارزمية تصدّر ذكية للمشاركات**:
+  $$\text{Score} = \frac{\text{likes}}{(\text{hours} + 2)^{1.2}}$$
+
+### 2. 🛡️ هوية آمنة دون تسجيل دخول أو كلمات مرور
+- **ربط الأجهزة الذكي**: يحصل كل طالب على معرّف جهاز مشفر بتوقيع HMAC-SHA256 داخل ملف تعريف ارتباط آمن `httpOnly` و `SameSite=Strict`.
+- **خصوصية صارمة**: لا يتم حفظ عناوين IP بصيغة صريحة نهائياً، بل كبصمة مشفرة مُمَلحة (Salted SHA-256).
+- **ربط الفصول بـ QR Code**: كل فصل دراسي له رابط مخصص مثل `/?c=2B`. مسح الكود يربط الطالب بفصله مباشرة.
+- **فترة تهدئة مدرسية (2 Hours Cooldown)**: منشور واحد كل ساعتين لكل جهاز لمنع التكرار والإزعاج، مع عدّاد تنازلي دقيق.
+
+### 3. 🤖 الرقابة الذكية بالذكاء الاصطناعي (AI Content Moderation)
+- **طبقة فلترة محلية سريعة (Local Bad-words filter)**: فحص فوري وسريع للألفاظ المسيئة باللغة العربية، العامية المصرية، والفرانكو-آراب.
+- **تحليل عميق عبر Google Gemini API**: فحص دقيق لكشف السب والتنمر والتشهير بالمدرسين أو الطلاب والتهديدات.
+- **سياسة الفشل الآمن (Fail-safe)**: في حال وجود أي شبهة أو انقطاع اتصال بـ Gemini، يُحفظ المنشور تلقائياً بحالة `pending_review` (قيد المراجعة)، وتظهر للطالب رسالة:
+  > *"احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة"*
+
+### 4. ⏰ بوابة الدوام المدرسي الآلية (School Hours Gate)
+- **تحكم صارم في Middleware بتوقيت القاهرة (Africa/Cairo)** يمنع أي طالب من تجاوز مواعيد الدوام:
+  1. **قبل الفتح بـ 4 ساعات**: أنيميشن SVG لطيف لشخصية تستيقظ وتتمدد بكسل مع عبارة *"الشيفت لسه مبدأش!"*.
+  2. **بعد الإغلاق حتى منتصف الليل**: أنيميشن لشخصية مرهقة تلوح مودعة مع عبارة *"الشيفت خلص"*.
+  3. **من منتصف الليل حتى ما قبل الفتح بـ 4 ساعات**: شخصية نائمة تحلم مع فقاعات نوم وتستيقظ كل بضع ثوانٍ لتنظر في ساعتها وتعود للنوم!
+- **تحديث تلقائي بدون استنزاف السيرفر**: عدّاد تنازلي دقيق في المتصفح يقوم بتحديث الصفحة تلقائياً لحظة وصول موعد الفتح دون طلبات Polling متكررة.
+
+### 5. 💻 لوحة تحكم الإدارة (Desktop-First Admin Dashboard)
+- واجهة كاملة مخصصة للحواسيب والشاشات الكبيرة في `/admin` تشمل:
+  1. **سجل المنشورات**: جدول بيانات مكتبي تفاعلي مع بحث فوري وفلاتر وحظر الأجهزة المسيئة بضغطة زر.
+  2. **طابور المراجعة (Review Queue)**: فحص المنشورات المحتجزة بالذكاء الاصطناعي وقبولها أو رفضها.
+  3. **إدارة الفعاليات والأخبار**: نشر وتعديل الفعاليات والبيانات الرسمية.
+  4. **الفصول وبوسترات الـ QR**: توليد أكواد الفصول وعرض بوستر مدرسي جاهز للطباعة بحجم A4.
+  5. **إدارة المشرفين**: إضافة وحذف حسابات الإدارة بتشفير `bcrypt`.
+  6. **إعدادات المدرسة**: تحديد مواعيد الدوام والتحكم اليدوي (تلقائي / فتح دائم 24 ساعة / إغلاق مؤقت).
+
+### 6. 🌐 دعم ثنائي اللغة (Bilingual Support)
+- زر تبديل فوري في الهيدر بين العربية والإنجليزية مع ضبط تلقائي للاتجاه (`dir="rtl"` و `dir="ltr"`).
+
+### 7. 📱 تطبيق ويب تقدمي (PWA)
+- يدعم التثبيت على شاشة الهاتف الرئيسية كأنه تطبيق أصيل مع شريط علوي باللون الزيتوني المميز (#5B6B3A).
+
+---
+
+## 🛠️ البنية التقنية (Tech Stack)
+
+| المجال | التقنية |
+|---|---|
+| **Frontend & Backend** | Next.js 16 (App Router), React 19, TypeScript |
+| **Styling** | Tailwind CSS v4, Google Fonts (Cairo & Lalezar) |
+| **Database & Auth** | Supabase (PostgreSQL with RLS, Functions & Triggers) |
+| **AI Moderation** | Google Gemini API (`gemini-3.5-flash-lite`) |
+| **Security** | CSP, X-Frame-Options, HMAC-SHA256, Salted IP Hashing, Bcrypt |
+| **Deployment** | Vercel (Hobby Tier) / Cloudflare |
+
+---
+
+## 🚀 خطوات التثبيت والتشغيل المحلي
+
+### 1. استنساخ المستودع وتثبيت الاعتماديات
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/your-username/madrasty.git
+cd madrasty
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. إعداد قاعدة بيانات Supabase
+1. أنشئ مشروعاً مجانياً على [Supabase.com](https://supabase.com).
+2. من القائمة الجانبية، ادخل على **SQL Editor**.
+3. انسخ محتوى الملف [`supabase/schema.sql`](supabase/schema.sql) والصقه في المحرر ثم اضغط **Run**.
+4. من **Project Settings ➡️ API**:
+   - انسخ **Project URL** وضعها في `NEXT_PUBLIC_SUPABASE_URL`.
+   - انسخ **service_role (secret)** وضعها في `SUPABASE_SERVICE_ROLE_KEY`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. إعداد مفتاح Google Gemini AI
+1. احصل على مفتاح مجاني وسريع من [Google AI Studio](https://aistudio.google.com).
+2. ضعه في متغير `GEMINI_API_KEY`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. إعداد ملف المتغيرات البيئية (`.env.local`)
+انسخ ملف الإعدادات:
+```bash
+cp .env.example .env.local
+```
+محتويات `.env.local` النموذجية:
+```env
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
-## Learn More
+# بيانات Supabase
+NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-secret-key"
 
-To learn more about Next.js, take a look at the following resources:
+# أسرار التشفير
+DEVICE_TOKEN_SECRET="your-device-token-secret-32-chars-minimum"
+ADMIN_SESSION_SECRET="your-admin-session-secret-key"
+IP_SALT="your-random-ip-salt-for-privacy"
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# حساب المالك الرئيسي للوحة التحكم
+OWNER_USERNAME="admin"
+# في ملفات .env بـ Next.js يجب وضع شرطة مائلة قبل $ هكذا:
+OWNER_PASSWORD_HASH="\$2b\$10\$TF6idlw63T0Dpr2AxzAhLOSoSkqQRCqVYGfOp979.3M9QmmZyBe4y" # الباسورد الافتراضي: admin12345
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# الذكاء الاصطناعي
+GEMINI_API_KEY="your-gemini-api-key"
+GEMINI_MODEL="gemini-3.5-flash-lite"
+```
 
-## Deploy on Vercel
+### 5. تشغيل السيرفر المحلي
+```bash
+npm run dev
+```
+افتح المتصفح على [http://localhost:3000](http://localhost:3000).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 🎨 تخصيص الهوية والشعار المدرسية (Custom Branding)
+
+تم تصميم النظام ليكون قابلاً للتخصيص بالكامل لأي مدرسة خلال 30 ثانية دون لمس باقي الأكواد عبر تعديل ملف واحد:
+📁 [`src/config/brand.ts`](src/config/brand.ts)
+
+```typescript
+export const brand: SchoolBrand = {
+  name: 'مدرستي',               // اسم المدرسة أو المنصة
+  tagline: 'لوحة الحائط المدرسية', // الشعار اللفظي
+  shortName: 'مدرستي',
+  welcomeMessage: 'لوحة الفناء المدرسي التفاعلية للمفقودات والمقترحات والشكاوى',
+  colors: {
+    bgBoard: '#F6F1E7',         // لون خلفية الحائط الورقية
+    primary: '#5B6B3A',         // اللون الزيتوني الأساسي
+    accentCoral: '#E0654B',     // لون زر الإعجاب المرجاني
+    paperLost: '#FFF8DB',       // لون بطاقة المفقودات
+    paperComplaint: '#FCECE6',  // لون بطاقة الشكاوى
+    paperSuggestion: '#EFF6EC', // لون بطاقة الاقتراحات
+  },
+  creator: {
+    name: 'Ahmed codes',
+    url: 'https://ahmedcodes.online',
+    label: 'Made by Ahmed codes',
+  },
+};
+```
+
+---
+
+## ☁️ إرشادات النشر على Vercel و Cloudflare
+
+### النشر على Vercel
+1. ارفع المشروع إلى GitHub.
+2. ادخل على [Vercel Dashboard](https://vercel.com) واضغط **Add New Project**.
+3. اربط مستودع GitHub.
+4. في خانة **Environment Variables**، أضف كافة المتغيرات المذكورة في `.env.example`.
+5. اضغط **Deploy**.
+
+### إرشادات Cloudflare
+- في حال استخدام Cloudflare كوسيط DNS، تأكد من تفعيل وضع **Full (Strict) SSL**.
+- يمكنك تفعيل حماية Bot Fight Mode دون الخوف من تعطيل المنصة، حيث أن كافة طلبات التفاعل محمية بترويسات أمان قياسية وتوقيعات أجهزة موثوقة.
+
+---
+
+## 📄 الترخيص (License)
+
+هذا المشروع مرخص بموجب رخصة **MIT** مفتوحة المصدر - راجع ملف [LICENSE](LICENSE) لمزيد من التفاصيل.
+
+---
+
+## 👨‍💻 المطور وحقوق الإسناد
+
+تم التطوير بكل شغف بواسطة **[Ahmed codes](https://ahmedcodes.online)**.  
+لأي استفسارات أو مقترحات أو تخصيصات للأنظمة المدرسية والجامعية، يرجى زيارة الموقع الرسمي:  
+🌐 **[https://ahmedcodes.online](https://ahmedcodes.online)**

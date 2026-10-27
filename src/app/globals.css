@@ -1,26 +1,112 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-board: #F6F1E7;
+  --text-dark: #2B2A26;
+  --text-muted: #6E6B63;
+  --color-olive: #5B6B3A;
+  --color-olive-dark: #47542C;
+  --color-coral: #E0654B;
+  --paper-lost: #FFF8DB;
+  --paper-lost-border: #F3E5A5;
+  --paper-complaint: #FCECE6;
+  --paper-complaint-border: #F7D2C4;
+  --paper-suggestion: #EFF6EC;
+  --paper-suggestion-border: #D1E5CC;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-board);
+  --color-foreground: var(--text-dark);
+  --font-sans: var(--font-cairo), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-lalezar), 'Reem Kufi Fun', cursive, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Bulletin Board Cork/Paper Texture (CSS only, 0kb network) */
+body {
+  background-color: #F6F1E7;
+  background-image: 
+    radial-gradient(#d5cbba 0.8px, transparent 0.8px),
+    radial-gradient(#dfd6c6 0.8px, #F6F1E7 0.8px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+  color: #2B2A26;
+  font-family: var(--font-cairo), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-lalezar), cursive, sans-serif;
+}
+
+/* Paper Card Tactile Shadows */
+.paper-shadow {
+  box-shadow: 
+    0 1px 2px rgba(43, 42, 38, 0.05),
+    0 6px 16px -2px rgba(43, 42, 38, 0.08);
+}
+
+.paper-shadow-lifted {
+  box-shadow: 
+    0 2px 4px rgba(43, 42, 38, 0.06),
+    0 10px 22px -3px rgba(43, 42, 38, 0.12);
+}
+
+.floating-nav-shadow {
+  box-shadow: 
+    0 4px 6px -1px rgba(43, 42, 38, 0.08),
+    0 14px 28px -4px rgba(43, 42, 38, 0.16);
+}
+
+/* Like Heart Satisfying Bounce */
+@keyframes heartBounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35) rotate(-8deg); }
+  65% { transform: scale(0.9) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.animate-heart-bounce {
+  animation: heartBounce 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Safe area padding for mobile iPhones and Androids */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom, 1rem), 1rem);
+}
+
+/* Accessible reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    transform: none !important;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Print-Friendly A4 Poster Styles */
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+  header, nav, footer, .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .a4-poster-sheet {
+    width: 100% !important;
+    max-width: 210mm !important;
+    min-height: 297mm !important;
+    margin: 0 auto !important;
+    padding: 15mm !important;
+    box-shadow: none !important;
+    border: 3px solid #2B2A26 !important;
+  }
 }

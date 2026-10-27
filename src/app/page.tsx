@@ -1,69 +1,249 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { Suspense, useEffect, useState, useCallback } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Post, PostCategory } from '@/types/database';
+import CategoryFilter from '@/components/CategoryFilter';
+import PostCard from '@/components/PostCard';
+import { t } from '@/lib/i18n';
+import Link from 'next/link';
+import {
+  RotateCcw,
+  Sparkles,
+  PenSquare,
+  Newspaper,
+  ArrowLeft,
+} from 'lucide-react';
+
+function EmptyBoardIllustration() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <svg
+      width="110"
+      height="100"
+      viewBox="0 0 110 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="mx-auto mb-3"
+      aria-hidden="true"
+    >
+      <rect x="5" y="8" width="100" height="84" rx="10" fill="#EBDDC7" stroke="#D3C3A8" strokeWidth="2" />
+      <circle cx="25" cy="30" r="1.5" fill="#C2B193" />
+      <circle cx="85" cy="40" r="1.5" fill="#C2B193" />
+      <circle cx="50" cy="75" r="1.5" fill="#C2B193" />
+      <circle cx="35" cy="65" r="1.2" fill="#C2B193" />
+      <rect
+        x="20"
+        y="22"
+        width="42"
+        height="48"
+        rx="4"
+        fill="#FFF8DB"
+        stroke="#F3E5A5"
+        strokeWidth="1.5"
+        transform="rotate(-4 20 22)"
+      />
+      <line x1="26" y1="36" x2="52" y2="34" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
+      <line x1="27" y1="44" x2="48" y2="42" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
+      <line x1="28" y1="52" x2="42" y2="51" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="40" cy="20" rx="3.5" ry="1.5" fill="#8C2918" />
+      <circle cx="40" cy="17" r="4" fill="#D94E34" />
+      <circle cx="38.5" cy="15.5" r="1" fill="white" fillOpacity="0.75" />
+      <rect
+        x="60"
+        y="38"
+        width="34"
+        height="38"
+        rx="4"
+        fill="#FCECE6"
+        stroke="#F7D2C4"
+        strokeWidth="1.5"
+        transform="rotate(6 60 38)"
+      />
+      <ellipse cx="78" cy="38" rx="3" ry="1.2" fill="#34401E" />
+      <circle cx="78" cy="35" r="3.5" fill="#5B6B3A" />
+      <circle cx="76.8" cy="33.8" r="0.9" fill="white" fillOpacity="0.75" />
+    </svg>
+  );
+}
+
+function FeedContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const urlCategory = (searchParams.get('cat') as PostCategory | 'all') || 'all';
+  const [selectedCategory, setSelectedCategory] = useState<PostCategory | 'all'>(urlCategory);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (urlCategory && urlCategory !== selectedCategory) {
+      setSelectedCategory(urlCategory);
+    }
+  }, [urlCategory, selectedCategory]);
+
+  const fetchPosts = useCallback(async (cat: PostCategory | 'all') => {
+    try {
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('madrasty_device_token') : null;
+      const url = cat === 'all' ? '/api/posts' : `/api/posts?category=${cat}`;
+      const res = await fetch(url, {
+        headers: {
+          ...(storedToken ? { 'x-device-token': storedToken } : {}),
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setPosts(data.posts || []);
+      }
+    } catch (err) {
+      console.error('Failed to load posts:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPosts(selectedCategory);
+  }, [selectedCategory, fetchPosts]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchPosts(selectedCategory);
+  };
+
+  const handleCategorySelect = (category: PostCategory | 'all') => {
+    setSelectedCategory(category);
+    setLoading(true);
+    if (category === 'all') {
+      router.push('/');
+    } else {
+      router.push(`/?cat=${category}`);
+    }
+  };
+
+  const handlePostResolvedToggle = (postId: string, newResolvedAt: string | null) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, resolved_at: newResolvedAt } : p))
+    );
+  };
+
+  const handlePostDelete = (postId: string) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Subtle compact top bar: Small link to News + Tiny refresh icon (no clutter) */}
+      <div className="flex items-center justify-between px-1 text-xs text-[#6E6B63]">
+        <Link
+          href="/news"
+          className="group inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 border border-[#2B2A26]/8 hover:bg-white hover:text-[#5B6B3A] transition shadow-xs"
+        >
+          <Newspaper className="h-3.5 w-3.5 text-[#5B6B3A]" />
+          <span className="font-medium">آخر أخبار الإدارة</span>
+          <ArrowLeft className="h-3 w-3 transition group-hover:-translate-x-0.5" />
+        </Link>
+
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[#2B2A26]/8 text-[#6E6B63] hover:text-[#2B2A26] hover:bg-white transition active:scale-95 shadow-xs"
+          title="تحديث اللوحة"
+          aria-label="تحديث اللوحة"
+        >
+          <RotateCcw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#5B6B3A]' : ''}`} />
+        </button>
+      </div>
+
+      {/* Header bar: Title */}
+      <div className="flex items-center gap-2 pt-1 px-1">
+        <Sparkles className="h-4 w-4 text-[#5B6B3A]" />
+        <h2 className="font-display text-xl text-[#2B2A26] tracking-wide">
+          {t.feed.trendingTitle}
+        </h2>
+      </div>
+
+      {/* Category Filter: single filter row inside the page only */}
+      <CategoryFilter
+        selectedCategory={selectedCategory}
+        onSelect={handleCategorySelect}
+      />
+
+      {/* Posts Feed: Paper Cards pinned to the board */}
+      <div className="space-y-6 pt-2 pb-6">
+        {loading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="relative animate-pulse rounded-2xl border border-[#2B2A26]/8 bg-white/60 p-6 space-y-4 paper-shadow"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <div className="flex items-center justify-between">
+                <div className="space-y-2">
+                  <div className="h-4 w-28 rounded bg-[#2B2A26]/10" />
+                  <div className="h-3 w-16 rounded bg-[#2B2A26]/8" />
+                </div>
+                <div className="h-6 w-20 rounded-full bg-[#2B2A26]/10" />
+              </div>
+              <div className="space-y-2 pt-2">
+                <div className="h-3.5 w-full rounded bg-[#2B2A26]/10" />
+                <div className="h-3.5 w-4/5 rounded bg-[#2B2A26]/10" />
+              </div>
+              <div className="flex justify-end pt-2">
+                <div className="h-8 w-20 rounded-xl bg-[#2B2A26]/8" />
+              </div>
+            </div>
+          ))
+        ) : posts.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-[#2B2A26]/15 bg-white/40 px-6 py-12 text-center paper-shadow">
+            <EmptyBoardIllustration />
+            <h3 className="font-display text-lg text-[#2B2A26]">
+              {t.feed.emptyTitle}
+            </h3>
+            <p className="mt-1 text-xs text-[#6E6B63] max-w-xs leading-relaxed">
+              {t.feed.emptySubtitle}
+            </p>
+            <Link
+              href="/new"
+              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-[#5B6B3A] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-[#47542C] active:scale-95 transition"
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+              <PenSquare className="h-4 w-4" />
+              <span className="font-display text-sm">{t.feed.createFirstPost}</span>
+            </Link>
+          </div>
+        ) : (
+          posts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onLikeChange={(postId, liked, count) => {
+                setPosts((prev) =>
+                  prev.map((p) =>
+                    p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
+                  )
+                );
+              }}
+              onResolvedToggle={handlePostResolvedToggle}
+              onPostDelete={handlePostDelete}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          ))
+        )}
+      </div>
     </div>
+  );
+}
+
+export default function FeedPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center py-20 text-[#6E6B63] font-display text-base">
+          جارٍ إعداد لوحة المدرسة...
+        </div>
+      }
+    >
+      <FeedContent />
+    </Suspense>
   );
 }
