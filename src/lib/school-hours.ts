@@ -26,7 +26,7 @@ export interface SchoolGateResult {
 let cachedSettings: SchoolHoursConfig = {
   open: '07:00',
   close: '14:30',
-  override: 'auto',
+  override: (process.env.SCHOOL_HOURS_OVERRIDE as 'auto' | 'force_open' | 'force_closed') || 'force_open',
 };
 let lastCacheFetchTime = 0;
 const CACHE_TTL_MS = 20 * 1000; // 20 seconds cache

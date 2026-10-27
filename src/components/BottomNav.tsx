@@ -25,7 +25,7 @@ export default function BottomNav() {
       icon: Home,
       href: '/',
       isCenter: true,
-      isActive: pathname === '/' || pathname === '',
+      isActive: pathname === '/' || pathname === '' || pathname === '/closed',
     },
     {
       id: 'news',
@@ -50,7 +50,7 @@ export default function BottomNav() {
         {/* Sliding active indicator */}
         {activeIndex !== -1 && (
           <span
-            className="absolute top-1.5 bottom-1.5 rounded-full bg-[#5B6B3A] shadow-sm transition-transform duration-300 ease-out -z-10"
+            className="absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-[#5B6B3A] shadow-sm transition-transform duration-300 ease-out z-0 pointer-events-none"
             style={{
               width: 'calc((100% - 12px) / 3)',
               transform: `translateX(calc(${activeIndex} * 100%))`,

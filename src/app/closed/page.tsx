@@ -56,12 +56,7 @@ function ClosedGateContent() {
 
   return (
     <div className="min-h-screen w-full bg-[#F6F1E7] text-[#2B2A26] flex flex-col justify-between p-4 sm:p-6 select-none relative overflow-hidden">
-      {/* Top Header bar with School brand wordmark */}
-      <header className="mx-auto w-full max-w-4xl flex items-center justify-between py-2">
-        <div>
-          <span className="font-display text-2xl text-[#5B6B3A]">{brand.name}</span>
-        </div>
-      </header>
+      {/* Main Center Stage Card */}
 
       {/* Main Center Stage Card */}
       <main className="mx-auto w-full max-w-lg my-auto py-6">
