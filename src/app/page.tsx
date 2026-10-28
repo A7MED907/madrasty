@@ -170,7 +170,7 @@ function FeedContent() {
           className="mb-5 rounded-2xl bg-[#FAF7F0] border border-[#D8CFC0] px-4 py-3 flex items-center justify-between gap-3 shadow-xs"
         >
           <p className="text-sm sm:text-base text-[#2B2A26] font-medium">
-            بنسجل جهازك وفصلك لحماية الجميع
+            بنسجل اسم جهازك فقط و فصلك لحمايه الجميع
           </p>
           <button
             type="button"
