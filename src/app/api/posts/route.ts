@@ -35,7 +35,8 @@ const createPostSchema = z.object({
   authorName: z
     .string()
     .trim()
-    .min(1, 'يرجى كتابة اسمك أو لقبك.')
+    .min(1, 'يرجى كتابة اسمك أو لقبك.'),
+  requestAdminReview: z.boolean().optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -172,7 +173,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { category, body, authorName } = parseResult.data;
+    const { category, body, authorName, requestAdminReview } = parseResult.data;
 
     // Requirement 1: If device has no class bound, forbid posting with Arabic prompt (auto-bind in DEMO_MODE)
     let finalClassId = device.class_id;
@@ -198,16 +199,57 @@ export async function POST(request: NextRequest) {
 
     // AI & Local Moderation Check
     const moderation = await moderateContentWithGemini(body);
-    const postStatus = moderation.safe ? 'published' : 'pending_review';
 
-    // Create post in database
+    if (!moderation.safe) {
+      // If the user explicitly requested admin review:
+      if (requestAdminReview) {
+        await createPostInDb({
+          deviceId,
+          classId: finalClassId,
+          authorName,
+          category: category as PostCategory,
+          body,
+          status: 'pending_review',
+        });
+
+        const res = NextResponse.json({
+          success: true,
+          pendingReview: true,
+          message: 'تم إرسال مشاركتك لمراجعة إدارة المدرسة بناءً على طلبك.',
+          token: newSignedToken || undefined,
+        });
+        if (newSignedToken) {
+          res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+        }
+        return res;
+      }
+
+      // Default: REJECT the post immediately! No post is created, nothing is published to the board.
+      const res = NextResponse.json(
+        {
+          error: 'content_rejected',
+          rejected: true,
+          message: 'تم رفض نشر المشاركة لمخالفتها قواعد النشر',
+          ruleBroken: 'استخدام ألفاظ مسيئة أو غير لائقة',
+          reason: moderation.reason || 'تم رصد ألفاظ غير لائقة تخالف معايير الاحترام والآداب المدرسية.',
+          token: newSignedToken || undefined,
+        },
+        { status: 422 }
+      );
+      if (newSignedToken) {
+        res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+      }
+      return res;
+    }
+
+    // Content is safe -> publish directly
     const newPost = await createPostInDb({
       deviceId,
       classId: finalClassId,
       authorName,
       category: category as PostCategory,
       body,
-      status: postStatus,
+      status: 'published',
     });
 
     const adminSession = getAuthenticatedAdmin(request);
@@ -219,13 +261,10 @@ export async function POST(request: NextRequest) {
 
     const responsePayload = {
       success: true,
-      pendingReview: !moderation.safe,
-      status: postStatus,
+      pendingReview: false,
+      status: 'published',
       post: returnedPost,
-      message: moderation.safe
-        ? 'تم نشر مشاركتك بنجاح على لوحة المدرسة'
-        : 'احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة',
-      reason: moderation.safe ? undefined : moderation.reason,
+      message: 'تم تعليق ورقتك على اللوحة بنجاح!',
       token: newSignedToken || undefined,
     };
 

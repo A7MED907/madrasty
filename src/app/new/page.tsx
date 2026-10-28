@@ -10,8 +10,10 @@ import {
   ArrowRight,
   QrCode,
   ShieldAlert,
-  CheckCircle2,
   Clock,
+  AlertOctagon,
+  Edit3,
+  Shield,
 } from 'lucide-react';
 
 const categoryOptions: { key: PostCategory; label: string }[] = [
@@ -29,6 +31,12 @@ const categoryThemes: Record<
   suggestion: { label: 'اقتراحات', bg: '#E4EFE3', pinColor: '#5B6B3A' },
 };
 
+interface RejectionInfo {
+  message: string;
+  ruleBroken: string;
+  reason: string;
+}
+
 export default function NewPostPage() {
   const router = useRouter();
   const { device, updateDisplayName, isLoading } = useDevice();
@@ -37,9 +45,11 @@ export default function NewPostPage() {
   const [authorName, setAuthorName] = useState('');
   const [body, setBody] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [pendingReviewMessage, setPendingReviewMessage] = useState<string | null>(null);
+  const [rejectionInfo, setRejectionInfo] = useState<RejectionInfo | null>(null);
+  const [adminReviewSubmitted, setAdminReviewSubmitted] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState<number | null>(null);
 
   const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
@@ -74,6 +84,7 @@ export default function NewPostPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setRejectionInfo(null);
 
     if (!device?.hasBoundClass && !isDemoMode) {
       setErrorMessage('امسح رمز الـ QR الموجود في فصلك لتفعيل النشر');
@@ -123,14 +134,18 @@ export default function NewPostPage() {
           localStorage.setItem('madrasty_device_token', data.token);
         }
 
-        if (data.pendingReview) {
-          setPendingReviewMessage(data.message || 'احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة');
-        } else {
-          setSuccessMessage('تم تعليق ورقتك على اللوحة بنجاح!');
-          setTimeout(() => {
-            router.push('/');
-          }, 600);
-        }
+        setSuccessMessage('تم تعليق ورقتك على اللوحة بنجاح!');
+        setBody(''); // Reset post text immediately on success
+        setTimeout(() => {
+          router.push('/');
+        }, 600);
+      } else if (res.status === 422 && data.rejected) {
+        // Red rejection screen: content broke the rules
+        setRejectionInfo({
+          message: data.message || 'تم رفض نشر المشاركة لمخالفتها قواعد النشر',
+          ruleBroken: data.ruleBroken || 'استخدام ألفاظ مسيئة أو غير لائقة',
+          reason: data.reason || 'تم رصد ألفاظ غير لائقة تخالف معايير الاحترام والآداب المدرسية.',
+        });
       } else if (res.status === 429 && data.remainingSeconds) {
         setCooldownSeconds(data.remainingSeconds);
         setErrorMessage(data.message || 'يجب الانتظار قبل نشر مشاركة جديدة');
@@ -149,6 +164,46 @@ export default function NewPostPage() {
     }
   };
 
+  const handleRequestAdminReview = async () => {
+    const trimmedName = authorName.trim();
+    const trimmedBody = body.trim();
+    if (!trimmedBody) return;
+
+    setSubmittingReview(true);
+    setErrorMessage(null);
+
+    try {
+      const storedToken = typeof window !== 'undefined' ? localStorage.getItem('madrasty_device_token') : null;
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(storedToken ? { 'x-device-token': storedToken } : {}),
+        },
+        body: JSON.stringify({
+          category,
+          authorName: trimmedName,
+          body: trimmedBody,
+          requestAdminReview: true,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setBody('');
+        setRejectionInfo(null);
+        setAdminReviewSubmitted(true);
+      } else {
+        setErrorMessage(data.message || 'تعذر إرسال الطلب، يرجى المحاولة لاحقاً');
+      }
+    } catch (err) {
+      console.error('Error submitting admin review request:', err);
+      setErrorMessage('تعذر الاتصال بالخادم');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   const formatCooldown = (secs: number) => {
     const m = Math.floor(secs / 60);
     const s = secs % 60;
@@ -163,8 +218,82 @@ export default function NewPostPage() {
     );
   }
 
-  // Pending Moderation Review State
-  if (pendingReviewMessage) {
+  // 1. Red Rejection State: Post rejected for breaking rules
+  if (rejectionInfo) {
+    return (
+      <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-6 pb-12">
+        <div className="flex items-center justify-between mb-6">
+          <Link
+            href="/"
+            onClick={() => {
+              setBody('');
+              setRejectionInfo(null);
+            }}
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#6E6A61] hover:text-[#2B2A26] transition-colors"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>العودة للوحة</span>
+          </Link>
+          <div className="w-16" />
+        </div>
+
+        <div className="rounded-3xl bg-[#FDF2F0] border-2 border-[#E0654B]/30 p-6 sm:p-8 text-center shadow-sm">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#E0654B]/15 text-[#E0654B] flex items-center justify-center">
+            <AlertOctagon className="w-8 h-8" />
+          </div>
+
+          <h2 className="font-display text-2xl sm:text-3xl text-[#C94A30] font-bold mb-3">
+            {rejectionInfo.message}
+          </h2>
+
+          <div className="mb-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#E0654B]/10 border border-[#E0654B]/20 text-[#C94A30] text-sm font-bold">
+            <span>نوع المخالفة:</span>
+            <span>{rejectionInfo.ruleBroken}</span>
+          </div>
+
+          <p className="text-sm text-[#4A4740] leading-relaxed mb-6 max-w-md mx-auto">
+            {rejectionInfo.reason}
+          </p>
+
+          {/* Action buttons */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setRejectionInfo(null)}
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#5B6B3A] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#4A582E] transition-colors shadow-xs"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>تعديل المشاركة</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRequestAdminReview}
+              disabled={submittingReview}
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-[#D8CFC0] bg-white text-[#2B2A26] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#FAF7F0] transition-colors disabled:opacity-50"
+            >
+              <Shield className="w-4 h-4 text-[#5B6B3A]" />
+              <span>{submittingReview ? 'جارٍ إرسال الطلب...' : 'طلب مراجعة من الإدارة'}</span>
+            </button>
+
+            <Link
+              href="/"
+              onClick={() => {
+                setBody('');
+                setRejectionInfo(null);
+              }}
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl text-[#6E6A61] hover:text-[#2B2A26] font-semibold text-sm inline-flex items-center justify-center transition-colors"
+            >
+              إلغاء والعودة
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // 2. Admin Review Confirmed State
+  if (adminReviewSubmitted) {
     return (
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-6 pb-12">
         <div className="flex items-center justify-between mb-6">
@@ -178,15 +307,15 @@ export default function NewPostPage() {
           <div className="w-16" />
         </div>
 
-        <div className="rounded-3xl bg-[#FCF5DC] border border-[#D8CFC0] p-8 text-center shadow-sm">
+        <div className="rounded-3xl bg-[#FAF7F0] border border-[#D8CFC0] p-8 text-center shadow-sm">
           <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-[#5B6B3A]/15 text-[#5B6B3A] flex items-center justify-center">
-            <CheckCircle2 className="w-6 h-6" />
+            <Shield className="w-6 h-6" />
           </div>
           <h2 className="font-display text-2xl text-[#2B2A26] mb-3">
-            احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة
+            تم إرسال المشاركة لمراجعة الإدارة
           </h2>
           <p className="text-sm text-[#6E6A61] leading-relaxed mb-6 max-w-md mx-auto">
-            تم استلام مشاركتك وحفظها بأمان. تراجع الإدارة المشاركات لضمان بيئة مدرسية آمنة ومحترمة للجميع.
+            بناءً على طلبك، ستتم مراجعة مشاركتك من قبل إدارة المدرسة للتأكد من ملاءمتها لقواعد المجتمع المدرسي قبل نشرها على اللوحة.
           </p>
           <Link
             href="/"
@@ -199,7 +328,7 @@ export default function NewPostPage() {
     );
   }
 
-  // Unbound Class State (bypassed in DEMO_MODE)
+  // 3. Unbound Class State (bypassed in DEMO_MODE)
   if (!device?.hasBoundClass && !isDemoMode) {
     return (
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-6 pb-12">
@@ -218,11 +347,11 @@ export default function NewPostPage() {
           <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-[#5B6B3A]/15 text-[#5B6B3A] flex items-center justify-center">
             <QrCode className="w-6 h-6" />
           </div>
-          <h2 className="font-display text-2xl text-[#2B2A26] mb-3">
-            امسح الـ QR الموجود في فصلك عشان تقدر تنشر
+          <h2 className="font-display text-2xl text-[#2B2A26] mb-2">
+            امسح رمز الـ QR لفصلك
           </h2>
           <p className="text-sm text-[#6E6A61] leading-relaxed mb-6 max-w-md mx-auto">
-            للحفاظ على خصوصية وأمان اللوحة المدرسية، يتم تفعيل إمكانية النشر فقط عند مسح رمز الـ QR الخاص بفصلك الدراسي. يمكنك مواصلة القراءة والتفاعل بحرية.
+            للنشر على لوحة المدرسة، يجب أولاً مسح رمز الاستجابة السريعة (QR) الملصق في فصلك لربط الجهاز بالفصل المدرسي.
           </p>
           <Link
             href="/"
@@ -237,7 +366,7 @@ export default function NewPostPage() {
 
   const isBlocked = device && device.canPost === false;
 
-  // Blocked Device State
+  // 4. Blocked Device State
   if (isBlocked) {
     return (
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-6 pb-12">
@@ -273,7 +402,7 @@ export default function NewPostPage() {
     );
   }
 
-  // Active Cooldown State (bypassed in DEMO_MODE)
+  // 5. Active Cooldown State (bypassed in DEMO_MODE)
   if (cooldownSeconds !== null && cooldownSeconds > 0 && !isDemoMode) {
     return (
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-6 pb-12">
@@ -320,6 +449,7 @@ export default function NewPostPage() {
       <div className="flex items-center justify-between mb-6">
         <Link
           href="/"
+          onClick={() => setBody('')}
           className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#6E6A61] hover:text-[#2B2A26] transition-colors"
         >
           <ArrowRight className="w-4 h-4" />
