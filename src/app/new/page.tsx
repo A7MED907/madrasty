@@ -138,12 +138,12 @@ export default function NewPostPage() {
           setWarningMessage(data.message || t.post.moderationWarning);
           setTimeout(() => {
             router.push('/');
-          }, 3200);
+          }, 2500);
         } else {
           setSuccessMessage(t.post.successMessage);
           setTimeout(() => {
             router.push('/');
-          }, 1100);
+          }, 500);
         }
       } else if (res.status === 429 && data.remainingSeconds) {
         setCooldownSeconds(data.remainingSeconds);

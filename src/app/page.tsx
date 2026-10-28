@@ -87,6 +87,7 @@ function FeedContent() {
       const storedToken = typeof window !== 'undefined' ? localStorage.getItem('madrasty_device_token') : null;
       const url = cat === 'all' ? '/api/posts' : `/api/posts?category=${cat}`;
       const res = await fetch(url, {
+        cache: 'no-store',
         headers: {
           ...(storedToken ? { 'x-device-token': storedToken } : {}),
         },
@@ -115,6 +116,7 @@ function FeedContent() {
 
   const handleCategorySelect = (category: PostCategory | 'all') => {
     setSelectedCategory(category);
+    setPosts([]);
     setLoading(true);
     if (category === 'all') {
       router.push('/');
