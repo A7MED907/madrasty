@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { COOKIE_NAME, verifyDeviceToken } from '@/lib/device-auth';
+import {
+  COOKIE_NAME,
+  verifyDeviceToken,
+  signDeviceToken,
+  hashIp,
+  parseDeviceName,
+  getClientIp,
+  DEVICE_COOKIE_OPTIONS,
+} from '@/lib/device-auth';
 import { getAuthenticatedAdmin } from '@/lib/admin-auth';
 import {
   fetchRankedPosts,
@@ -64,37 +72,50 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const isDemoMode = process.env.DEMO_MODE === 'true';
+
     const rawCookie = request.cookies.get(COOKIE_NAME)?.value;
     const rawHeader = request.headers.get('x-device-token');
-    const deviceId = verifyDeviceToken(rawCookie || rawHeader);
+    let verifiedId = verifyDeviceToken(rawCookie || rawHeader);
+    let device = verifiedId ? await fetchDeviceById(verifiedId) : null;
 
-    if (!deviceId) {
-      return NextResponse.json(
-        { error: 'unauthorized', message: 'جلسة الجهاز غير صالحة. يرجى تحديث الصفحة.' },
-        { status: 401 }
-      );
-    }
-
-    const device = await fetchDeviceById(deviceId);
+    let newSignedToken: string | null = null;
+    // Auto-create/recover anonymous session if device was not found or token was missing/stale
     if (!device) {
-      return NextResponse.json(
-        { error: 'unauthorized', message: 'لم يتم العثور على هوية هذا الجهاز.' },
-        { status: 401 }
-      );
+      const userAgent = request.headers.get('user-agent') || '';
+      const phoneModel = parseDeviceName(userAgent);
+      const ipHash = hashIp(getClientIp(request));
+
+      let autoClassId: string | null = null;
+      if (isDemoMode) {
+        const defaultClass = (await fetchClassByCode('1A')) || (await fetchAllClasses())[0];
+        if (defaultClass) autoClassId = defaultClass.id;
+      }
+
+      device = await upsertDevice({
+        id: verifiedId || undefined,
+        classId: autoClassId,
+        displayName: null,
+        userAgent: phoneModel,
+        ipHash: ipHash,
+      });
+
+      verifiedId = device.id;
+      newSignedToken = signDeviceToken(device.id);
     }
+
+    const deviceId = device.id;
 
     // Check if device is banned from posting
     if (!device.can_post) {
       return NextResponse.json(
         {
           error: 'blocked',
-          message: 'تم تعليق إمكانية النشر لهذا الجهاز مؤقتاً لمخالفة ضوابط المجتمع المدرسي.',
+          message: 'تم تعليق إمكانية النشر مؤقتاً لمخالفة ضوابط المجتمع المدرسي.',
         },
         { status: 403 }
       );
     }
-
-    const isDemoMode = process.env.DEMO_MODE === 'true';
 
     // Check school hours settings (manual override check, bypassed in DEMO_MODE)
     if (!isDemoMode) {
@@ -196,24 +217,23 @@ export async function POST(request: NextRequest) {
       returnedPost = safePost;
     }
 
-    if (!moderation.safe) {
-      return NextResponse.json({
-        success: true,
-        pendingReview: true,
-        status: 'pending_review',
-        post: returnedPost,
-        message: 'احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة',
-        reason: moderation.reason,
-      });
-    }
-
-    return NextResponse.json({
+    const responsePayload = {
       success: true,
-      pendingReview: false,
-      status: 'published',
+      pendingReview: !moderation.safe,
+      status: postStatus,
       post: returnedPost,
-      message: 'تم نشر مشاركتك بنجاح على لوحة المدرسة',
-    });
+      message: moderation.safe
+        ? 'تم نشر مشاركتك بنجاح على لوحة المدرسة'
+        : 'احنا عملنا غلطة؟ لو بوستك سليم، هتتم مراجعته من الإدارة',
+      reason: moderation.safe ? undefined : moderation.reason,
+      token: newSignedToken || undefined,
+    };
+
+    const res = NextResponse.json(responsePayload);
+    if (newSignedToken) {
+      res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+    }
+    return res;
   } catch (error) {
     console.error('Error creating post:', error);
     return NextResponse.json(

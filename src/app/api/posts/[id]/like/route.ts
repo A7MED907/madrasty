@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { COOKIE_NAME, verifyDeviceToken } from '@/lib/device-auth';
-import { togglePostLike } from '@/lib/supabase-server';
+import {
+  COOKIE_NAME,
+  verifyDeviceToken,
+  signDeviceToken,
+  hashIp,
+  parseDeviceName,
+  getClientIp,
+  DEVICE_COOKIE_OPTIONS,
+} from '@/lib/device-auth';
+import { togglePostLike, upsertDevice } from '@/lib/supabase-server';
 
 export async function POST(
   request: NextRequest,
@@ -9,13 +17,21 @@ export async function POST(
   try {
     const rawCookie = request.cookies.get(COOKIE_NAME)?.value;
     const rawHeader = request.headers.get('x-device-token');
-    const deviceId = verifyDeviceToken(rawCookie || rawHeader);
+    let deviceId = verifyDeviceToken(rawCookie || rawHeader);
+    let newSignedToken: string | null = null;
 
+    // Auto-create anonymous session if device token is missing/expired
     if (!deviceId) {
-      return NextResponse.json(
-        { error: 'unauthorized', message: 'جلسة الجهاز غير صالحة.' },
-        { status: 401 }
-      );
+      const userAgent = request.headers.get('user-agent') || '';
+      const phoneModel = parseDeviceName(userAgent);
+      const ipHash = hashIp(getClientIp(request));
+
+      const newDevice = await upsertDevice({
+        userAgent: phoneModel,
+        ipHash: ipHash,
+      });
+      deviceId = newDevice.id;
+      newSignedToken = signDeviceToken(newDevice.id);
     }
 
     const { id: postId } = await params;
@@ -24,11 +40,17 @@ export async function POST(
     }
 
     const result = await togglePostLike(postId, deviceId);
-    return NextResponse.json({
+    const res = NextResponse.json({
       success: true,
       liked: result.liked,
       likesCount: result.likesCount,
+      token: newSignedToken || undefined,
     });
+
+    if (newSignedToken) {
+      res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+    }
+    return res;
   } catch (error) {
     console.error('Error toggling like:', error);
     return NextResponse.json(

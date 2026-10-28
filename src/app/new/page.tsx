@@ -135,6 +135,10 @@ export default function NewPostPage() {
       if (res.ok) {
         updateDisplayName(trimmedName);
 
+        if (data.token && typeof window !== 'undefined') {
+          localStorage.setItem('madrasty_device_token', data.token);
+        }
+
         if (data.pendingReview) {
           setWarningMessage(data.message || t.post.moderationWarning);
           setTimeout(() => {
@@ -151,6 +155,8 @@ export default function NewPostPage() {
         setErrorMessage(data.message || t.post.cooldownDescription);
       } else if (data.error === 'class_required') {
         setErrorMessage(t.classes.scanQrPrompt);
+      } else if (res.status === 401) {
+        setErrorMessage('تعذر إكمال النشر حالياً، يرجى تحديث الصفحة والمحاولة مجدداً.');
       } else {
         setErrorMessage(data.message || t.errors.general);
       }
@@ -165,7 +171,7 @@ export default function NewPostPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20 text-[#6E6B63] font-display text-base">
-        جارٍ التحقق من الجهاز...
+        جارٍ التحقق من الجلسة...
       </div>
     );
   }
