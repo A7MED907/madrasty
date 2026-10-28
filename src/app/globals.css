@@ -1,39 +1,50 @@
 @import "tailwindcss";
 
+@layer base {
+  body {
+    background-color: #F6F1E7;
+    color: #2B2A26;
+    font-family: var(--font-body), var(--font-cairo), sans-serif;
+    overflow-x: hidden;
+  }
+}
+
 :root {
   --bg-board: #F6F1E7;
   --text-dark: #2B2A26;
-  --text-muted: #6E6B63;
+  --text-muted: #6E6A61;
   --color-olive: #5B6B3A;
-  --color-olive-dark: #47542C;
+  --color-olive-dark: #4A582E;
   --color-coral: #E0654B;
-  --paper-lost: #FFF8DB;
-  --paper-lost-border: #F3E5A5;
-  --paper-complaint: #FCECE6;
-  --paper-complaint-border: #F7D2C4;
-  --paper-suggestion: #EFF6EC;
-  --paper-suggestion-border: #D1E5CC;
+  --paper-lost: #FCF5DC;
+  --paper-lost-border: #D8CFC0;
+  --paper-complaint: #F9E5DE;
+  --paper-complaint-border: #D8CFC0;
+  --paper-suggestion: #E4EFE3;
+  --paper-suggestion-border: #D8CFC0;
+  --font-cairo: var(--font-body);
+  --font-lalezar: var(--font-display);
 }
 
 @theme inline {
   --color-background: var(--bg-board);
   --color-foreground: var(--text-dark);
-  --font-sans: var(--font-cairo), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: var(--font-lalezar), 'Reem Kufi Fun', cursive, sans-serif;
+  --font-sans: var(--font-body), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-display), 'Reem Kufi Fun', cursive, sans-serif;
 }
 
-/* Bulletin Board Cork/Paper Texture (CSS only, 0kb network) */
-body {
+.font-display {
+  font-family: var(--font-display), cursive, sans-serif;
+}
+
+/* Subtle pure-CSS cork & warm paper grain */
+.cork-bg {
   background-color: #F6F1E7;
-  background-image: 
-    radial-gradient(#d5cbba 0.8px, transparent 0.8px),
-    radial-gradient(#dfd6c6 0.8px, #F6F1E7 0.8px);
-  background-size: 20px 20px;
-  background-position: 0 0, 10px 10px;
-  color: #2B2A26;
-  font-family: var(--font-cairo), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  background-image:
+    radial-gradient(rgba(91, 107, 58, 0.06) 1px, transparent 0),
+    radial-gradient(rgba(43, 42, 38, 0.04) 1px, transparent 0);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
 }
 
 /* Custom Scrollbar - Olive & Cream Paper Theme */
@@ -58,15 +69,11 @@ body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #47542C;
+  background-color: #4A582E;
 }
 
 ::-webkit-scrollbar-thumb:active {
   background-color: #384323;
-}
-
-.font-display {
-  font-family: var(--font-lalezar), cursive, sans-serif;
 }
 
 /* Paper Card Tactile Shadows */
@@ -114,7 +121,7 @@ body {
   transform: translateX(-50%) rotate(var(--pin-tilt, 0deg));
 }
 
-/* Accessible reduced motion - disables animations/transitions without breaking static graphic transforms or layout centering */
+/* Accessible reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

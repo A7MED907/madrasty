@@ -35,7 +35,9 @@ export interface Post {
   class_code?: string | null;
   class_name?: string | null;
   is_liked_by_me?: boolean;
+  liked_by_me?: boolean;
   ranking_score?: number;
+  device_blocked?: boolean;
 }
 
 export interface PostLike {

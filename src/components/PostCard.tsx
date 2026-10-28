@@ -3,19 +3,16 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Post, PostCategory } from '@/types/database';
 import { formatRelativeTimeArabic } from '@/lib/format-time';
-import { t } from '@/lib/i18n';
 import { useAdmin } from '@/context/AdminContext';
-import Pushpin from './Pushpin';
+import { ThumbtackSvg } from './ThumbtackSvg';
 import {
   Heart,
-  Clock,
-  Tag,
   MoreVertical,
-  Check,
   CheckCircle2,
+  RotateCcw,
   Trash2,
   Ban,
-  Flame,
+  Unlock,
 } from 'lucide-react';
 
 interface PostCardProps {
@@ -27,77 +24,40 @@ interface PostCardProps {
 }
 
 /**
- * FNV-1a hash — great avalanche for short similar strings like 'p-1', 'p-2'.
+ * FNV-1a hash — great avalanche for deterministic tilt & pin offsets.
  */
 function hashId(id: string): number {
-  let h = 0x811c9dc5; // FNV offset basis
+  let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
     h ^= id.charCodeAt(i);
-    h = Math.imul(h, 0x01000193); // FNV prime
+    h = Math.imul(h, 0x01000193);
   }
-  return h >>> 0; // unsigned 32-bit
+  return h >>> 0;
 }
 
-/**
- * Computes a stable, deterministic slight rotation angle between -1.5deg and 1.5deg.
- * Excludes the dead zone between -0.4 and 0.4 so cards never look perfectly straight.
- * Uses bit 0 for direction (left/right) and remaining bits for magnitude.
- */
-export function getDeterministicRotation(id: string): number {
-  const h = hashId(id);
-  const goRight = (h & 1) === 1;              // 50/50 left or right
-  const magnitude = 0.5 + ((h >>> 1) % 1000) / 999; // 0.5 to 1.5
-  const angle = goRight ? magnitude : -magnitude;
-  return Math.round(angle * 10) / 10;
+export function getCardRotationDeg(postId: string): number {
+  const hash = hashId(postId);
+  const normalized = ((hash >>> 0) % 3001) / 1000 - 1.5; // [-1.5, +1.5]
+  return Math.round(normalized * 100) / 100;
 }
 
-/**
- * Deterministic pin horizontal offset between -12px and +12px.
- */
 function getPinOffsetX(id: string): number {
   const h = hashId(id + '_pinX');
   return (h % 25) - 12; // -12 to +12
 }
 
-/**
- * Deterministic pin tilt between -15deg and +15deg.
- */
 function getPinTilt(id: string): number {
   const h = hashId(id + '_pinT');
   return (h % 31) - 15; // -15 to +15
 }
 
-const paperStyles: Record<
+const CATEGORY_META: Record<
   PostCategory,
-  {
-    bg: string;
-    border: string;
-    tagBg: string;
-    tagText: string;
-    pinColor: 'amber' | 'coral' | 'olive';
-  }
+  { label: string; bg: string; pinColor: string }
 > = {
-  lost: {
-    bg: 'bg-[#FFF8DB]',
-    border: 'border-[#F3E5A5]',
-    tagBg: 'bg-[#FBE89E]/60',
-    tagText: 'text-[#84681A]',
-    pinColor: 'amber',
-  },
-  complaint: {
-    bg: 'bg-[#FCECE6]',
-    border: 'border-[#F7D2C4]',
-    tagBg: 'bg-[#F7D2C4]/60',
-    tagText: 'text-[#964028]',
-    pinColor: 'coral',
-  },
-  suggestion: {
-    bg: 'bg-[#EFF6EC]',
-    border: 'border-[#D1E5CC]',
-    tagBg: 'bg-[#D1E5CC]/60',
-    tagText: 'text-[#446636]',
-    pinColor: 'olive',
-  },
+  lost: { label: 'مفقودات', bg: '#FCF5DC', pinColor: '#D48C2A' },
+  complaint: { label: 'شكاوى', bg: '#F9E5DE', pinColor: '#C85A42' },
+  suggestion: { label: 'اقتراحات', bg: '#E4EFE3', pinColor: '#5B6B3A' },
 };
 
 export default function PostCard({
@@ -111,21 +71,18 @@ export default function PostCard({
   const [isLiked, setIsLiked] = useState<boolean>(post.is_liked_by_me || false);
   const [likesCount, setLikesCount] = useState<number>(post.likes_count || 0);
   const [resolvedAt, setResolvedAt] = useState<string | null>(post.resolved_at || null);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [bouncing, setBouncing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isActionLoading, setIsActionLoading] = useState(false);
   const [isBoosting, setIsBoosting] = useState(false);
 
   const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
-  // Sync internal likesCount with props
   useEffect(() => {
     setLikesCount(post.likes_count || 0);
   }, [post.likes_count]);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -140,9 +97,8 @@ export default function PostCard({
     };
   }, [isMenuOpen]);
 
-  const style = paperStyles[post.category] || paperStyles.suggestion;
-  const categoryLabel = t.categories[post.category] || post.category;
-  const rotationAngle = getDeterministicRotation(post.id);
+  const meta = CATEGORY_META[post.category] || CATEGORY_META.suggestion;
+  const rotationAngle = getCardRotationDeg(post.id);
   const pinOffsetX = getPinOffsetX(post.id);
   const pinTilt = getPinTilt(post.id);
   const isResolved = Boolean(resolvedAt);
@@ -152,8 +108,8 @@ export default function PostCard({
     const nextCount = nextLiked ? likesCount + 1 : Math.max(0, likesCount - 1);
     setIsLiked(nextLiked);
     setLikesCount(nextCount);
-    setIsAnimating(true);
-    setTimeout(() => setIsAnimating(false), 450);
+    setBouncing(true);
+    setTimeout(() => setBouncing(false), 220);
 
     if (onLikeChange) {
       onLikeChange(post.id, nextLiked, nextCount);
@@ -184,9 +140,7 @@ export default function PostCard({
     }
   };
 
-  // Admin action: Toggle resolved
   const handleToggleResolved = async () => {
-    setIsActionLoading(true);
     setIsMenuOpen(false);
     const nextResolved = !isResolved;
     try {
@@ -202,15 +156,11 @@ export default function PostCard({
       }
     } catch (err) {
       console.error('Failed to toggle resolved:', err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
-  // Admin action: Delete post
   const handleDeletePost = async () => {
-    if (!confirm(t.adminActions.confirmDelete)) return;
-    setIsActionLoading(true);
+    if (!confirm('هل أنت متأكد من رغبتك في حذف هذا المنشور؟ لا يمكن التراجع عن هذه الخطوة.')) return;
     setIsMenuOpen(false);
     try {
       const res = await fetch(`/api/admin/posts/${post.id}`, {
@@ -221,16 +171,12 @@ export default function PostCard({
       }
     } catch (err) {
       console.error('Failed to delete post:', err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
-  // Admin action: Block device
   const handleToggleBlockDevice = async () => {
     if (!post.device_id) return;
-    if (!confirm(t.adminActions.confirmBlock)) return;
-    setIsActionLoading(true);
+    if (!confirm('هل أنت متأكد من تعديل حالة حظر هذا الجهاز؟')) return;
     setIsMenuOpen(false);
     try {
       await fetch(`/api/admin/devices/${post.device_id}/toggle-block`, {
@@ -239,12 +185,9 @@ export default function PostCard({
       alert('تم تحديث حالة الجهاز بنجاح');
     } catch (err) {
       console.error('Failed to toggle device block:', err);
-    } finally {
-      setIsActionLoading(false);
     }
   };
 
-  // Demo Mode Action: +10 likes boost
   const handleDemoBoost = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isBoosting) return;
@@ -269,144 +212,135 @@ export default function PostCard({
   return (
     <article
       style={{
+        backgroundColor: meta.bg,
         '--tilt': `${rotationAngle}deg`,
-        transform: 'rotate(var(--tilt))',
+        transform: `rotate(${rotationAngle}deg)`,
       } as React.CSSProperties}
-      className={`post-card-tilt relative rounded-2xl border ${style.border} ${style.bg} p-5 sm:p-6 paper-shadow transition-[box-shadow,opacity] duration-200 hover:paper-shadow-lifted ${
-        isResolved ? 'opacity-90' : ''
+      className={`relative rounded-2xl border border-[#D8CFC0] p-5 pt-7 shadow-sm transition-transform duration-150 ${
+        isResolved ? 'opacity-80' : ''
       }`}
     >
-      {/* Clean Round Thumbtack at top center with slight offset and tilt */}
+      {/* Top Centered Round Thumbtack with slight natural offset and tilt */}
       <div
-        className="pin-container absolute -top-3 z-20"
+        className="pointer-events-none absolute -top-3 z-20"
         style={{
           left: `calc(50% + ${pinOffsetX}px)`,
-          '--pin-tilt': `${pinTilt}deg`,
-          transform: `translateX(-50%) rotate(var(--pin-tilt))`,
-        } as React.CSSProperties}
+          transform: `translateX(-50%) rotate(${pinTilt}deg)`,
+        }}
       >
-        <Pushpin color={style.pinColor} />
+        <ThumbtackSvg color={meta.pinColor} className="w-7 h-7" />
       </div>
 
-      {/* Top Header: Author info, Admin-Only Class badge, Category Tag, Admin Menu */}
-      <div className="flex items-start justify-between gap-3 pt-1">
-        <div className="flex flex-col">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-base text-[#2B2A26] tracking-tight">
-              {post.author_name}
-            </span>
+      {/* Top Row: Clean Unboxed Metadata + Admin 3-Dots Menu */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-[#5C584F]">
+          <span className="font-semibold text-[#2B2A26]">{meta.label}</span>
+          <span aria-hidden="true">·</span>
+          <span>{formatRelativeTimeArabic(post.created_at)}</span>
 
-            {/* Security Critical: Class badge shown ONLY when viewer is logged-in admin or owner */}
-            {isAdmin && post.class_code && (
-              <span className="inline-flex items-center rounded-md bg-[#2B2A26]/8 px-2 py-0.5 text-xs font-bold text-[#5B6B3A] font-mono border border-[#5B6B3A]/20">
-                {t.classes.classLabel} {post.class_code}
+          {isResolved && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 font-semibold text-[#5B6B3A]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>تم الحل</span>
               </span>
-            )}
+            </>
+          )}
 
-            {/* Subtle "تم الحل" badge if post is marked resolved */}
-            {isResolved && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#5B6B3A]/15 text-[#5B6B3A] px-2.5 py-0.5 text-[11px] font-bold border border-[#5B6B3A]/25">
-                <Check className="h-3 w-3 stroke-[2.5]" />
-                <span>{t.feed.resolvedBadge}</span>
+          {/* SECURITY CRITICAL: Class code rendered ONLY when isAdmin is true */}
+          {isAdmin && post.class_code && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono font-bold text-[#2B2A26] underline decoration-[#5B6B3A]">
+                فصل {post.class_code}
               </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[#6E6B63]">
-            <Clock className="h-3.5 w-3.5 opacity-70" />
-            <time dateTime={post.created_at}>
-              {formatRelativeTimeArabic(post.created_at)}
-            </time>
-          </div>
+            </>
+          )}
         </div>
 
-        {/* Right side: Category badge & Admin Three-Dots Menu */}
-        <div className="flex items-center gap-2">
-          {/* Category Label badge */}
-          <span
-            className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${style.tagBg} ${style.tagText}`}
-          >
-            <Tag className="h-3 w-3 stroke-[2.5]" />
-            <span>{categoryLabel}</span>
-          </span>
+        {/* Admin-Only Vertical Three-Dots Menu */}
+        {isAdmin && (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              className="min-h-[44px] min-w-[44px] -my-2 -ml-2 flex items-center justify-center rounded-xl text-[#2B2A26] hover:bg-black/5 transition-colors"
+              aria-label="إجراءات الإدارة"
+            >
+              <MoreVertical className="w-5 h-5" />
+            </button>
 
-          {/* Admin Vertical Three-Dots Menu */}
-          {isAdmin && (
-            <div className="relative" ref={menuRef}>
-              <button
-                type="button"
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                disabled={isActionLoading}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-[#6E6B63] hover:bg-[#2B2A26]/10 hover:text-[#2B2A26] transition"
-                aria-label="إجراءات الإدارة"
+            {isMenuOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 top-10 z-30 w-48 rounded-xl bg-[#FAF7F0] border border-[#D8CFC0] shadow-lg py-1.5 text-right"
               >
-                <MoreVertical className="h-4 w-4" />
-              </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleToggleResolved}
+                  className="w-full min-h-[44px] px-4 py-2 text-sm text-[#2B2A26] hover:bg-[#EFE9DA] flex items-center gap-2.5 transition-colors"
+                >
+                  {isResolved ? (
+                    <>
+                      <RotateCcw className="w-4 h-4 text-[#5B6B3A]" />
+                      <span>إلغاء علامة المحلول</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-[#5B6B3A]" />
+                      <span>تحديد كمحلول</span>
+                    </>
+                  )}
+                </button>
 
-              {isMenuOpen && (
-                <div className="absolute left-0 top-8 z-30 w-40 rounded-2xl border border-[#2B2A26]/10 bg-white/95 p-1.5 shadow-lg backdrop-blur-md animate-in fade-in zoom-in-95 duration-150 text-right">
-                  {/* Mark as done / Undo */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleDeletePost}
+                  className="w-full min-h-[44px] px-4 py-2 text-sm text-[#B83B2A] hover:bg-[#F9E5DE] flex items-center gap-2.5 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>حذف المنشور</span>
+                </button>
+
+                {post.device_id && (
                   <button
                     type="button"
-                    onClick={handleToggleResolved}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#2B2A26] hover:bg-[#F6F1E7] transition"
+                    role="menuitem"
+                    onClick={handleToggleBlockDevice}
+                    className="w-full min-h-[44px] px-4 py-2 text-sm text-[#2B2A26] hover:bg-[#EFE9DA] flex items-center gap-2.5 transition-colors"
                   >
-                    {isResolved ? (
+                    {post.device_blocked ? (
                       <>
-                        <CheckCircle2 className="h-4 w-4 text-[#5B6B3A]" />
-                        <span>{t.adminActions.unmarkResolved}</span>
+                        <Unlock className="w-4 h-4 text-[#5B6B3A]" />
+                        <span>فك حظر الجهاز</span>
                       </>
                     ) : (
                       <>
-                        <Check className="h-4 w-4 text-[#5B6B3A]" />
-                        <span>{t.adminActions.markResolved}</span>
+                        <Ban className="w-4 h-4 text-[#E0654B]" />
+                        <span>حظر الجهاز من النشر</span>
                       </>
                     )}
                   </button>
-
-                  {/* Delete */}
-                  <button
-                    type="button"
-                    onClick={handleDeletePost}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#E0654B] hover:bg-[#FCECE6] transition"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>{t.adminActions.deletePost}</span>
-                  </button>
-
-                  {/* Block device */}
-                  {post.device_id && (
-                    <button
-                      type="button"
-                      onClick={handleToggleBlockDevice}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#8C5A0A] hover:bg-[#FFF8DB] transition"
-                    >
-                      <Ban className="h-4 w-4" />
-                      <span>{t.adminActions.blockDevice}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Post Body: Large, highly legible Arabic text */}
-      <p className="mt-4 text-[16px] sm:text-[17px] leading-[1.8] text-[#2B2A26] font-normal break-words whitespace-pre-wrap select-text">
+      {/* Post Body */}
+      <p className="text-[#2B2A26] text-base sm:text-lg leading-relaxed whitespace-pre-wrap break-words mb-4 select-text">
         {post.body}
       </p>
 
-      {/* Bottom Footer: Like Button with Warm Coral Accent & Bounce Animation */}
-      <div className="mt-5 flex items-center justify-between border-t border-[#2B2A26]/8 pt-3.5">
-        <div className="text-xs text-[#6E6B63] font-medium">
-          {!isResolved && post.ranking_score !== undefined && post.likes_count > 3 && (
-            <span className="inline-flex items-center gap-1 text-[#5B6B3A] font-semibold">
-              <Flame className="h-3.5 w-3.5 stroke-[2.5]" />
-              <span>نشط الآن</span>
-            </span>
-          )}
-        </div>
+      {/* Bottom Footer: Author Name & Coral Like Button (+ Demo-only +10 Button) */}
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/10">
+        <span className="text-sm font-semibold text-[#4A4740] truncate max-w-[60%]">
+          {post.author_name}
+        </span>
 
         <div className="flex items-center gap-2">
           {isDemoMode && (
@@ -414,7 +348,7 @@ export default function PostCard({
               type="button"
               onClick={handleDemoBoost}
               disabled={isBoosting}
-              className="inline-flex items-center justify-center rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold bg-[#5B6B3A]/15 text-[#5B6B3A] border border-[#5B6B3A]/30 hover:bg-[#5B6B3A] hover:text-white transition active:scale-95 disabled:opacity-50"
+              className="min-h-[44px] px-2.5 py-1.5 rounded-xl border border-[#5B6B3A]/30 bg-[#E4EFE3] text-[#5B6B3A] hover:bg-[#D5E6D3] transition-all active:scale-95 text-xs font-mono font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
               title="زيادة 10 تفاعلات (وضع العرض)"
             >
               +10
@@ -422,24 +356,23 @@ export default function PostCard({
           )}
 
           <button
+            type="button"
             onClick={handleToggleLike}
-            className={`group flex items-center gap-2.5 rounded-xl px-3.5 py-2 min-h-[44px] transition active:scale-95 ${
+            aria-pressed={isLiked}
+            className={`min-h-[44px] px-3.5 py-1.5 rounded-xl border transition-transform duration-150 flex items-center gap-1.5 text-sm font-bold tabular-nums whitespace-nowrap shrink-0 ${
+              bouncing ? 'scale-115' : 'scale-100'
+            } ${
               isLiked
-                ? 'bg-[#E0654B]/15 text-[#E0654B] ring-1 ring-[#E0654B]/30'
-                : 'bg-[#2B2A26]/5 text-[#6E6B63] hover:bg-[#2B2A26]/10 hover:text-[#2B2A26]'
+                ? 'bg-[#E0654B] text-white border-[#C8533B]'
+                : 'bg-[#FAF7F0]/85 text-[#2B2A26] border-[#D8CFC0] hover:border-[#E0654B]'
             }`}
-            aria-label={isLiked ? t.feed.liked : t.feed.like}
           >
             <Heart
-              className={`h-5 w-5 transition-transform duration-200 ${
-                isLiked
-                  ? `fill-[#E0654B] text-[#E0654B] ${isAnimating ? 'animate-heart-bounce' : ''}`
-                  : 'text-[#6E6B63] group-hover:scale-110'
+              className={`w-4 h-4 transition-transform ${
+                isLiked ? 'fill-current text-white' : 'text-[#E0654B]'
               }`}
             />
-            <span className="font-mono text-sm font-bold text-[#2B2A26]">
-              {likesCount}
-            </span>
+            <span>{likesCount}</span>
           </button>
         </div>
       </div>

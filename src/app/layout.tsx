@@ -4,17 +4,17 @@ import './globals.css';
 import ClientProviders from '@/components/ClientProviders';
 import { brand } from '@/config/brand';
 
-const cairo = Cairo({
+const lalezar = Lalezar({
+  weight: '400',
   subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-cairo',
+  variable: '--font-display',
   display: 'swap',
 });
 
-const lalezar = Lalezar({
-  subsets: ['arabic'],
-  weight: ['400'],
-  variable: '--font-lalezar',
+const cairo = Cairo({
+  weight: ['400', '600', '700'],
+  subsets: ['arabic', 'latin'],
+  variable: '--font-body',
   display: 'swap',
 });
 
@@ -89,8 +89,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${lalezar.variable}`}>
-      <body className="min-h-screen font-sans antialiased text-[#2B2A26] bg-[#F6F1E7]">
+    <html lang="ar" dir="rtl" className={`${lalezar.variable} ${cairo.variable}`}>
+      <body className="cork-bg min-h-screen antialiased text-[#2B2A26]">
         <ClientProviders>{children}</ClientProviders>
       </body>
     </html>

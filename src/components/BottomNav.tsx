@@ -4,75 +4,91 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Calendar, Home, Newspaper } from 'lucide-react';
-import { t } from '@/lib/i18n';
 
 export default function BottomNav() {
   const pathname = usePathname();
 
+  if (pathname?.startsWith('/admin')) {
+    return null;
+  }
+
+  let activeIndex = 1;
+  if (pathname?.startsWith('/events')) {
+    activeIndex = 0;
+  } else if (pathname?.startsWith('/news')) {
+    activeIndex = 2;
+  } else {
+    activeIndex = 1;
+  }
+
   const items = [
     {
-      id: 'events',
-      label: t.nav.events,
-      icon: Calendar,
       href: '/events',
+      label: 'الفعاليات',
+      icon: Calendar,
       isCenter: false,
-      isActive: pathname.startsWith('/events'),
+      active: activeIndex === 0,
     },
     {
-      id: 'home',
-      label: t.nav.feed,
-      icon: Home,
       href: '/',
+      label: 'الرئيسية',
+      icon: Home,
       isCenter: true,
-      isActive: pathname === '/' || pathname === '' || pathname === '/closed',
+      active: activeIndex === 1,
     },
     {
-      id: 'news',
-      label: t.nav.news,
-      icon: Newspaper,
       href: '/news',
+      label: 'الأخبار',
+      icon: Newspaper,
       isCenter: false,
-      isActive: pathname.startsWith('/news'),
+      active: activeIndex === 2,
     },
   ];
 
   return (
-    <div className="fixed bottom-3 left-0 right-0 z-40 px-4 pb-safe pointer-events-none select-none">
-      <nav
-        role="navigation"
-        aria-label="التنقل الرئيسي"
-        className="mx-auto flex h-16 max-w-sm items-center gap-1 rounded-full border border-[#2B2A26]/10 bg-white/95 p-1.5 floating-nav-shadow backdrop-blur-md pointer-events-auto"
-      >
+    <nav
+      aria-label="التنقل الرئيسي"
+      dir="ltr"
+      className="fixed bottom-4 left-0 right-0 z-40 flex justify-center px-4 pointer-events-none pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="pointer-events-auto relative grid grid-cols-3 items-center w-full max-w-[330px] h-16 p-1.5 rounded-full bg-[#FAF7F0]/95 backdrop-blur-md border border-[#D8CFC0] shadow-lg">
+        {/* Smooth sliding active indicator */}
+        <span
+          aria-hidden="true"
+          style={{
+            transform: `translateX(${activeIndex * 100}%)`,
+          }}
+          className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-0.75rem)/3)] rounded-full bg-[#5B6B3A] transition-transform duration-200 ease-out"
+        />
+
         {items.map((item) => {
           const Icon = item.icon;
-          const active = item.isActive;
-
           return (
             <Link
-              key={item.id}
+              key={item.href}
               href={item.href}
-              className={`flex flex-1 flex-col items-center justify-center py-1.5 min-h-[48px] rounded-full transition-all duration-200 active:scale-95 ${
-                active
-                  ? 'bg-[#5B6B3A] text-white shadow-sm'
-                  : 'text-[#6E6B63] hover:text-[#2B2A26]'
+              dir="rtl"
+              aria-current={item.active ? 'page' : undefined}
+              className={`relative z-10 min-h-[48px] flex flex-col items-center justify-center rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 ${
+                item.active
+                  ? 'text-white'
+                  : 'text-[#2B2A26] hover:text-[#5B6B3A]'
               }`}
             >
               <Icon
-                className={`${item.isCenter ? 'h-6 w-6' : 'h-5 w-5'} ${
-                  active ? 'stroke-[2.5]' : 'stroke-2'
-                }`}
+                className={
+                  item.isCenter
+                    ? 'w-6 h-6 stroke-[2.3]'
+                    : 'w-5 h-5 stroke-[2]'
+                }
               />
-              <span
-                className={`mt-0.5 text-[11px] leading-tight font-display tracking-wide ${
-                  active ? 'font-bold' : 'font-normal'
-                }`}
-              >
+              <span className="font-display text-[11px] leading-tight mt-0.5">
                 {item.label}
               </span>
             </Link>
           );
         })}
-      </nav>
-    </div>
+      </div>
+    </nav>
   );
 }

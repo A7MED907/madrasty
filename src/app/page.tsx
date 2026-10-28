@@ -2,69 +2,18 @@
 
 import React, { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Post, PostCategory } from '@/types/database';
-import CategoryFilter from '@/components/CategoryFilter';
-import PostCard from '@/components/PostCard';
-import { t } from '@/lib/i18n';
 import Link from 'next/link';
-import {
-  RotateCcw,
-  Sparkles,
-  PenSquare,
-  Newspaper,
-  ArrowLeft,
-} from 'lucide-react';
+import { Post, PostCategory } from '@/types/database';
+import PostCard from '@/components/PostCard';
+import { ThumbtackSvg } from '@/components/ThumbtackSvg';
+import { RotateCw, ArrowLeft, CheckCircle2 } from 'lucide-react';
 
-function EmptyBoardIllustration() {
-  return (
-    <svg
-      width="110"
-      height="100"
-      viewBox="0 0 110 100"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="mx-auto mb-3"
-      aria-hidden="true"
-    >
-      <rect x="5" y="8" width="100" height="84" rx="10" fill="#EBDDC7" stroke="#D3C3A8" strokeWidth="2" />
-      <circle cx="25" cy="30" r="1.5" fill="#C2B193" />
-      <circle cx="85" cy="40" r="1.5" fill="#C2B193" />
-      <circle cx="50" cy="75" r="1.5" fill="#C2B193" />
-      <circle cx="35" cy="65" r="1.2" fill="#C2B193" />
-      <rect
-        x="20"
-        y="22"
-        width="42"
-        height="48"
-        rx="4"
-        fill="#FFF8DB"
-        stroke="#F3E5A5"
-        strokeWidth="1.5"
-        transform="rotate(-4 20 22)"
-      />
-      <line x1="26" y1="36" x2="52" y2="34" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
-      <line x1="27" y1="44" x2="48" y2="42" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
-      <line x1="28" y1="52" x2="42" y2="51" stroke="#D9CCA0" strokeWidth="2" strokeLinecap="round" />
-      <ellipse cx="40" cy="20" rx="3.5" ry="1.5" fill="#8C2918" />
-      <circle cx="40" cy="17" r="4" fill="#D94E34" />
-      <circle cx="38.5" cy="15.5" r="1" fill="white" fillOpacity="0.75" />
-      <rect
-        x="60"
-        y="38"
-        width="34"
-        height="38"
-        rx="4"
-        fill="#FCECE6"
-        stroke="#F7D2C4"
-        strokeWidth="1.5"
-        transform="rotate(6 60 38)"
-      />
-      <ellipse cx="78" cy="38" rx="3" ry="1.2" fill="#34401E" />
-      <circle cx="78" cy="35" r="3.5" fill="#5B6B3A" />
-      <circle cx="76.8" cy="33.8" r="0.9" fill="white" fillOpacity="0.75" />
-    </svg>
-  );
-}
+const filterButtons: { key: PostCategory | 'all'; label: string }[] = [
+  { key: 'all', label: 'الكل' },
+  { key: 'lost', label: 'مفقودات' },
+  { key: 'complaint', label: 'شكاوى' },
+  { key: 'suggestion', label: 'اقتراحات' },
+];
 
 function FeedContent() {
   const searchParams = useSearchParams();
@@ -74,6 +23,23 @@ function FeedContent() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showPrivacyNotice, setShowPrivacyNotice] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const dismissed = localStorage.getItem('madrasty_privacy_notice_dismissed');
+      if (!dismissed) {
+        setShowPrivacyNotice(true);
+      }
+    }
+  }, []);
+
+  const dismissPrivacyNotice = () => {
+    setShowPrivacyNotice(false);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('madrasty_privacy_notice_dismissed', 'true');
+    }
+  };
 
   // Sync state if URL changes externally (e.g. browser back/forward)
   useEffect(() => {
@@ -184,131 +150,192 @@ function FeedContent() {
           el.style.transition = 'none';
 
           requestAnimationFrame(() => {
-            el.style.transition = 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)';
-            el.style.transform = 'translateY(0px)';
-
-            const handleTransitionEnd = () => {
-              el.style.transform = '';
-              el.style.transition = '';
-              el.removeEventListener('transitionend', handleTransitionEnd);
-            };
-            el.addEventListener('transitionend', handleTransitionEnd);
+            el.style.transition = 'transform 450ms cubic-bezier(0.2, 0, 0, 1)';
+            el.style.transform = '';
           });
         }
       });
     });
   };
 
+  const activePosts = posts.filter((p) => !p.resolved_at);
+  const resolvedPosts = posts.filter((p) => Boolean(p.resolved_at));
+
   return (
-    <div className="space-y-4">
-      {/* Subtle compact top bar: Small link to News + Tiny refresh icon (no clutter) */}
-      <div className="flex items-center justify-between px-1 text-xs text-[#6E6B63]">
+    <main className="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-6">
+      {/* Transparency Notice Banner */}
+      {showPrivacyNotice && (
+        <div
+          role="status"
+          className="mb-5 rounded-2xl bg-[#FAF7F0] border border-[#D8CFC0] px-4 py-3 flex items-center justify-between gap-3 shadow-xs"
+        >
+          <p className="text-sm sm:text-base text-[#2B2A26] font-medium">
+            بنسجل جهازك وفصلك لحماية الجميع
+          </p>
+          <button
+            type="button"
+            onClick={dismissPrivacyNotice}
+            className="min-h-[44px] px-4 py-1.5 rounded-xl bg-[#5B6B3A] text-white text-xs sm:text-sm font-semibold hover:bg-[#4A582E] transition-colors whitespace-nowrap shrink-0"
+          >
+            فهمت
+          </button>
+        </div>
+      )}
+
+      {/* Filter Row + Refresh Button + Quiet News Link */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-7">
+        <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+          <div
+            role="tablist"
+            aria-label="تصفية المنشورات حسب الفئة"
+            className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EAE3D2] border border-[#D8CFC0] flex-1 sm:flex-initial"
+          >
+            {filterButtons.map((tab) => {
+              const active = selectedCategory === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleCategorySelect(tab.key)}
+                  className={`min-h-[44px] px-2 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0 text-center ${
+                    active
+                      ? 'bg-[#5B6B3A] text-white shadow-xs'
+                      : 'text-[#2B2A26] hover:bg-[#FAF7F0]/60'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Icon-only refresh button */}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            aria-label="تحديث اللوحة"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[#D8CFC0] bg-[#FAF7F0] text-[#2B2A26] hover:bg-[#EFE9DA] transition-colors shrink-0"
+          >
+            <RotateCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+
+        {/* Quiet link to News page */}
         <Link
           href="/news"
-          className="group inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 border border-[#2B2A26]/8 hover:bg-white hover:text-[#5B6B3A] transition shadow-xs"
+          className="min-h-[44px] inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#5B6B3A] hover:text-[#4A582E] transition-colors self-start sm:self-auto whitespace-nowrap shrink-0"
         >
-          <Newspaper className="h-3.5 w-3.5 text-[#5B6B3A]" />
-          <span className="font-medium">آخر أخبار الإدارة</span>
-          <ArrowLeft className="h-3 w-3 transition group-hover:-translate-x-0.5" />
+          <span>تابع آخر أخبار المدرسة</span>
+          <ArrowLeft className="w-4 h-4" />
         </Link>
-
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-white/70 border border-[#2B2A26]/8 text-[#6E6B63] hover:text-[#2B2A26] hover:bg-white transition active:scale-95 shadow-xs"
-          title="تحديث اللوحة"
-          aria-label="تحديث اللوحة"
-        >
-          <RotateCcw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin text-[#5B6B3A]' : ''}`} />
-        </button>
       </div>
 
-      {/* Header bar: Title */}
-      <div className="flex items-center gap-2 pt-1 px-1">
-        <Sparkles className="h-4 w-4 text-[#5B6B3A]" />
-        <h2 className="font-display text-xl text-[#2B2A26] tracking-wide">
-          {t.feed.trendingTitle}
-        </h2>
-      </div>
-
-      {/* Category Filter: single filter row inside the page only */}
-      <CategoryFilter
-        selectedCategory={selectedCategory}
-        onSelect={handleCategorySelect}
-      />
-
-      {/* Posts Feed: Paper Cards pinned to the board */}
-      <div className="space-y-6 pt-2 pb-6">
-        {loading ? (
-          Array.from({ length: 3 }).map((_, i) => (
+      {/* Feed Area */}
+      {loading ? (
+        <div aria-label="جاري تحميل اللوحة..." className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+          {[1, 2, 3].map((n) => (
             <div
-              key={i}
-              className="relative animate-pulse rounded-2xl border border-[#2B2A26]/8 bg-white/60 p-6 space-y-4 paper-shadow"
+              key={n}
+              className="h-52 rounded-2xl bg-[#FAF7F0] border border-[#D8CFC0] p-5 animate-pulse flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <div className="h-4 w-28 rounded bg-[#2B2A26]/10" />
-                  <div className="h-3 w-16 rounded bg-[#2B2A26]/8" />
-                </div>
-                <div className="h-6 w-20 rounded-full bg-[#2B2A26]/10" />
+              <div className="h-4 w-24 rounded bg-[#E5DEC9]" />
+              <div className="space-y-2.5">
+                <div className="h-4 w-full rounded bg-[#E5DEC9]" />
+                <div className="h-4 w-4/5 rounded bg-[#E5DEC9]" />
               </div>
-              <div className="space-y-2 pt-2">
-                <div className="h-3.5 w-full rounded bg-[#2B2A26]/10" />
-                <div className="h-3.5 w-4/5 rounded bg-[#2B2A26]/10" />
-              </div>
-              <div className="flex justify-end pt-2">
-                <div className="h-8 w-20 rounded-xl bg-[#2B2A26]/8" />
+              <div className="flex justify-between items-center pt-3 border-t border-[#E5DEC9]">
+                <div className="h-4 w-20 rounded bg-[#E5DEC9]" />
+                <div className="h-9 w-16 rounded-xl bg-[#E5DEC9]" />
               </div>
             </div>
-          ))
-        ) : posts.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-[#2B2A26]/15 bg-white/40 px-6 py-12 text-center paper-shadow">
-            <EmptyBoardIllustration />
-            <h3 className="font-display text-lg text-[#2B2A26]">
-              {t.feed.emptyTitle}
-            </h3>
-            <p className="mt-1 text-xs text-[#6E6B63] max-w-xs leading-relaxed">
-              {t.feed.emptySubtitle}
-            </p>
-            <Link
-              href="/new"
-              className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-[#5B6B3A] px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-[#47542C] active:scale-95 transition"
-            >
-              <PenSquare className="h-4 w-4" />
-              <span className="font-display text-sm">{t.feed.createFirstPost}</span>
-            </Link>
+          ))}
+        </div>
+      ) : posts.length === 0 ? (
+        <div className="my-12 max-w-md mx-auto rounded-3xl bg-[#FAF7F0] border border-[#D8CFC0] p-8 text-center shadow-xs">
+          <div className="w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+            <ThumbtackSvg color="#5B6B3A" className="w-12 h-12" />
           </div>
-        ) : (
-          posts.map((post) => (
-            <div
-              key={post.id}
-              ref={(el) => {
-                if (el) {
-                  postRefs.current.set(post.id, el);
-                } else {
-                  postRefs.current.delete(post.id);
-                }
-              }}
-              className="will-change-transform"
-            >
-              <PostCard
-                post={post}
-                onLikeChange={(postId, liked, count) => {
-                  setPosts((prev) =>
-                    prev.map((p) =>
-                      p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
-                    )
-                  );
+          <h2 className="font-display text-2xl text-[#2B2A26] mb-2">
+            اللوحة فارغة حالياً
+          </h2>
+          <p className="text-sm sm:text-base text-[#6E6A61] mb-6">
+            كن أول من يعلق ورقة جديدة في هذا القسم!
+          </p>
+          <Link
+            href="/new"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#5B6B3A] text-white font-semibold text-sm inline-flex items-center justify-center hover:bg-[#4A582E] transition-colors"
+          >
+            أضف ورقة
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* Active Posts Grid */}
+          <section aria-label="المنشورات النشطة" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+            {activePosts.map((post) => (
+              <div
+                key={post.id}
+                ref={(el) => {
+                  if (el) {
+                    postRefs.current.set(post.id, el);
+                  } else {
+                    postRefs.current.delete(post.id);
+                  }
                 }}
-                onBoost={handlePostBoost}
-                onResolvedToggle={handlePostResolvedToggle}
-                onPostDelete={handlePostDelete}
-              />
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+                className="will-change-transform"
+              >
+                <PostCard
+                  post={post}
+                  onLikeChange={(postId, liked, count) => {
+                    setPosts((prev) =>
+                      prev.map((p) =>
+                        p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
+                      )
+                    );
+                  }}
+                  onBoost={handlePostBoost}
+                  onResolvedToggle={handlePostResolvedToggle}
+                  onPostDelete={handlePostDelete}
+                />
+              </div>
+            ))}
+          </section>
+
+          {/* Resolved Posts Section */}
+          {resolvedPosts.length > 0 && (
+            <section aria-label="الموضوعات المحلولة" className="mt-12 pt-8 border-t border-[#DFD7C8]">
+              <div className="flex items-center gap-2 mb-6 text-[#5B6B3A]">
+                <CheckCircle2 className="w-5 h-5" />
+                <h2 className="font-display text-xl sm:text-2xl text-[#2B2A26]">
+                  الموضوعات المحلولة
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {resolvedPosts.map((post) => (
+                  <div key={post.id}>
+                    <PostCard
+                      post={post}
+                      onLikeChange={(postId, liked, count) => {
+                        setPosts((prev) =>
+                          prev.map((p) =>
+                            p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
+                          )
+                        );
+                      }}
+                      onBoost={handlePostBoost}
+                      onResolvedToggle={handlePostResolvedToggle}
+                      onPostDelete={handlePostDelete}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </main>
   );
 }
 
@@ -316,7 +343,7 @@ export default function FeedPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center py-20 text-[#6E6B63] font-display text-base">
+        <div className="flex items-center justify-center py-20 text-[#6E6A61] font-display text-base">
           جارٍ إعداد لوحة المدرسة...
         </div>
       }

@@ -62,7 +62,7 @@ function ClosedGateContent() {
 
       {/* Main Center Stage Card */}
       <main className="mx-auto w-full max-w-lg my-auto py-6">
-        <div className="relative rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-8 sm:p-10 paper-shadow-lifted text-center">
+        <div className="relative rounded-3xl border border-[#D8CFC0] bg-[#FAF7F0] p-8 sm:p-10 paper-shadow-lifted text-center">
           {/* Top Pushpin */}
           <div className="absolute -top-3 left-1/2 -translate-x-1/2">
             <Pushpin color={stateParam === 'after_close' ? 'coral' : 'amber'} />
@@ -405,27 +405,27 @@ function ClosedGateContent() {
           </p>
 
           {/* Countdown Display Box */}
-          <div className="rounded-2xl border border-[#5B6B3A]/20 bg-[#F6F1E7]/80 p-4 mb-6">
+          <div className="rounded-2xl border border-[#D8CFC0] bg-[#F6F1E7] p-4 mb-6">
             <span className="text-xs font-bold text-[#6E6B63] block mb-2">
               {t.gate.autoRefreshIn}
             </span>
             <div className="flex items-center justify-center gap-2 font-mono text-2xl font-bold text-[#2B2A26]">
               <div className="flex flex-col items-center">
-                <span className="rounded-xl bg-white px-3 py-1.5 shadow-xs">
+                <span className="rounded-xl bg-[#FAF7F0] border border-[#D8CFC0] px-3 py-1.5 shadow-xs">
                   {hours.toString().padStart(2, '0')}
                 </span>
                 <span className="text-[10px] text-[#6E6B63] mt-1 font-sans">ساعة</span>
               </div>
               <span className="-mt-4 text-[#5B6B3A]">:</span>
               <div className="flex flex-col items-center">
-                <span className="rounded-xl bg-white px-3 py-1.5 shadow-xs">
+                <span className="rounded-xl bg-[#FAF7F0] border border-[#D8CFC0] px-3 py-1.5 shadow-xs">
                   {minutes.toString().padStart(2, '0')}
                 </span>
                 <span className="text-[10px] text-[#6E6B63] mt-1 font-sans">دقيقة</span>
               </div>
               <span className="-mt-4 text-[#5B6B3A]">:</span>
               <div className="flex flex-col items-center">
-                <span className="rounded-xl bg-white px-3 py-1.5 shadow-xs text-[#E0654B]">
+                <span className="rounded-xl bg-[#FAF7F0] border border-[#D8CFC0] px-3 py-1.5 shadow-xs text-[#E0654B]">
                   {seconds.toString().padStart(2, '0')}
                 </span>
                 <span className="text-[10px] text-[#6E6B63] mt-1 font-sans">ثانية</span>
