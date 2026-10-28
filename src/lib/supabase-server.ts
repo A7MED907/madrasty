@@ -487,7 +487,8 @@ export async function fetchRankedPosts(
   const supabase = getSupabase();
 
   if (supabase) {
-    // If Supabase stored procedure get_ranked_feed is installed, call it
+    // 1. Try Supabase stored procedure get_ranked_feed if installed
+    let rpcPosts: Post[] | null = null;
     try {
       const { data, error } = await supabase.rpc('get_ranked_feed', {
         p_category: category || null,
@@ -510,13 +511,21 @@ export async function fetchRankedPosts(
           }
         }
 
-        return data.map((p) => ({
+        rpcPosts = data.map((p) => ({
           ...p,
           is_liked_by_me: currentDeviceId ? userLikes.has(p.id) : false,
         }));
       }
-    } catch {
-      // Fallback to table query if RPC not yet created in Supabase
+    } catch (err) {
+      console.warn('RPC get_ranked_feed error, will try table query:', err);
+    }
+
+    if (rpcPosts !== null) {
+      return rpcPosts;
+    }
+
+    // 2. Fallback to direct table query if RPC is not available or returned an error
+    try {
       let query = supabase
         .from('posts')
         .select('*, classes(code, name)')
@@ -528,8 +537,8 @@ export async function fetchRankedPosts(
         query = query.eq('category', category);
       }
 
-      const { data: rawPosts } = await query;
-      if (rawPosts) {
+      const { data: rawPosts, error: tableError } = await query;
+      if (!tableError && rawPosts) {
         let userLikes = new Set<string>();
         if (currentDeviceId) {
           const { data: likesData } = await supabase
@@ -569,6 +578,8 @@ export async function fetchRankedPosts(
           return (b.ranking_score || 0) - (a.ranking_score || 0);
         });
       }
+    } catch (err) {
+      console.warn('Direct table query error:', err);
     }
   }
 

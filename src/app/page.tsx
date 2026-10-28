@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useState, useCallback, useRef } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Post, PostCategory } from '@/types/database';
 import CategoryFilter from '@/components/CategoryFilter';
 import PostCard from '@/components/PostCard';
@@ -67,7 +67,6 @@ function EmptyBoardIllustration() {
 }
 
 function FeedContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const urlCategory = (searchParams.get('cat') as PostCategory | 'all') || 'all';
@@ -76,13 +75,15 @@ function FeedContent() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Sync state if URL changes externally (e.g. browser back/forward)
   useEffect(() => {
     if (urlCategory && urlCategory !== selectedCategory) {
       setSelectedCategory(urlCategory);
     }
-  }, [urlCategory, selectedCategory]);
+  }, [urlCategory]);
 
   const fetchPosts = useCallback(async (cat: PostCategory | 'all') => {
+    setLoading(true);
     try {
       const storedToken = typeof window !== 'undefined' ? localStorage.getItem('madrasty_device_token') : null;
       const url = cat === 'all' ? '/api/posts' : `/api/posts?category=${cat}`;
@@ -96,6 +97,8 @@ function FeedContent() {
       if (res.ok) {
         const data = await res.json();
         setPosts(data.posts || []);
+      } else {
+        console.error('Failed to load posts from API, status:', res.status);
       }
     } catch (err) {
       console.error('Failed to load posts:', err);
@@ -115,13 +118,14 @@ function FeedContent() {
   };
 
   const handleCategorySelect = (category: PostCategory | 'all') => {
+    if (category === selectedCategory && !loading) return;
+
     setSelectedCategory(category);
-    setPosts([]);
-    setLoading(true);
-    if (category === 'all') {
-      router.push('/');
-    } else {
-      router.push(`/?cat=${category}`);
+
+    // Update browser URL silently without triggering a disruptive Next.js router cycle
+    if (typeof window !== 'undefined') {
+      const newUrl = category === 'all' ? '/' : `/?cat=${category}`;
+      window.history.replaceState(null, '', newUrl);
     }
   };
 
