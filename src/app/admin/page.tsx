@@ -32,6 +32,7 @@ import {
   Check,
   Smartphone,
   Eye,
+  EyeOff,
   SlidersHorizontal,
   Edit,
   Download,
@@ -88,6 +89,7 @@ export default function AdminDashboardPage() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   // Dashboard active tab
   const [activeTab, setActiveTab] = useState<
@@ -491,13 +493,21 @@ export default function AdminDashboardPage() {
                   <Lock className="h-5 w-5" />
                 </div>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-2xl border border-[#2B2A26]/15 bg-[#F6F1E7]/50 py-3 pr-11 pl-4 text-sm text-[#2B2A26] focus:border-[#5B6B3A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B6B3A]/20 transition"
+                  className="w-full rounded-2xl border border-[#2B2A26]/15 bg-[#F6F1E7]/50 py-3 pr-11 pl-12 text-sm text-[#2B2A26] focus:border-[#5B6B3A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B6B3A]/20 transition"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#6E6B63] hover:text-[#2B2A26] transition-colors focus:outline-none"
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 
