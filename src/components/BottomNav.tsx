@@ -9,7 +9,6 @@ import { t } from '@/lib/i18n';
 export default function BottomNav() {
   const pathname = usePathname();
 
-  // Exactly 3 items: Events (left), Home (center, slightly larger), News (right)
   const items = [
     {
       id: 'events',
@@ -37,27 +36,13 @@ export default function BottomNav() {
     },
   ];
 
-  const activeIndex = items.findIndex((i) => i.isActive);
-
   return (
     <div className="fixed bottom-3 left-0 right-0 z-40 px-4 pb-safe pointer-events-none select-none">
       <nav
         role="navigation"
         aria-label="التنقل الرئيسي"
-        dir="ltr"
-        className="relative mx-auto grid grid-cols-3 h-16 max-w-sm items-center rounded-full border border-[#2B2A26]/10 bg-white/95 p-1.5 floating-nav-shadow backdrop-blur-md pointer-events-auto"
+        className="mx-auto flex h-16 max-w-sm items-center gap-1 rounded-full border border-[#2B2A26]/10 bg-white/95 p-1.5 floating-nav-shadow backdrop-blur-md pointer-events-auto"
       >
-        {/* Sliding active indicator */}
-        {activeIndex !== -1 && (
-          <span
-            className="absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-[#5B6B3A] shadow-sm transition-transform duration-300 ease-out z-0 pointer-events-none"
-            style={{
-              transform: `translateX(calc(${activeIndex} * 100%))`,
-            }}
-            aria-hidden="true"
-          />
-        )}
-
         {items.map((item) => {
           const Icon = item.icon;
           const active = item.isActive;
@@ -66,8 +51,10 @@ export default function BottomNav() {
             <Link
               key={item.id}
               href={item.href}
-              className={`relative z-10 flex flex-1 flex-col items-center justify-center py-1 min-h-[44px] rounded-full transition-colors duration-200 active:scale-95 ${
-                active ? 'text-white' : 'text-[#6E6B63] hover:text-[#2B2A26]'
+              className={`flex flex-1 flex-col items-center justify-center py-1.5 min-h-[48px] rounded-full transition-all duration-200 active:scale-95 ${
+                active
+                  ? 'bg-[#5B6B3A] text-white shadow-sm'
+                  : 'text-[#6E6B63] hover:text-[#2B2A26]'
               }`}
             >
               <Icon
