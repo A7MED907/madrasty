@@ -12,6 +12,7 @@ import { getAuthenticatedAdmin } from '@/lib/admin-auth';
 import {
   fetchClassByCode,
   fetchClassById,
+  fetchAllClasses,
   fetchDeviceById,
   upsertDevice,
 } from '@/lib/supabase-server';
@@ -42,6 +43,18 @@ export async function POST(request: NextRequest) {
 
     const verifiedDeviceId = verifyDeviceToken(existingToken);
     let device = verifiedDeviceId ? await fetchDeviceById(verifiedDeviceId) : null;
+
+    // DEMO_MODE: Auto-bind device to default demo class if no class is bound
+    const isDemoMode = process.env.DEMO_MODE === 'true';
+    if (isDemoMode && !boundClass && (!device || !device.class_id)) {
+      boundClass = await fetchClassByCode('1A');
+      if (!boundClass) {
+        const allClasses = await fetchAllClasses();
+        if (allClasses && allClasses.length > 0) {
+          boundClass = allClasses[0];
+        }
+      }
+    }
 
     const userAgent = request.headers.get('user-agent') || '';
     const phoneModel = parseDeviceName(userAgent);
@@ -84,7 +97,7 @@ export async function POST(request: NextRequest) {
     const responsePayload = {
       deviceId: device.id,
       token: signedToken,
-      hasBoundClass: Boolean(device.class_id),
+      hasBoundClass: isDemoMode || Boolean(device.class_id),
       displayName: device.display_name,
       canPost: device.can_post,
       ...(adminSession && currentClass

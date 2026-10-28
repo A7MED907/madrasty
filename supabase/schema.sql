@@ -273,6 +273,28 @@ INSERT INTO public.news (title, body) VALUES
     ('جدول الاختبارات الشهرية', 'سيتم إعلان جداول الاختبارات التحريرية لشهر ربيع الأول خلال الأسبوع القادم في لوحة الإعلانات بالفناء المدرسي.')
 ON CONFLICT DO NOTHING;
 
+-- -----------------------------------------------------------------------------
+-- 9. Automatic 30-Day Data Retention Policy
+-- Cleans up posts and inactive records older than 30 days for data minimization
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.cleanup_expired_data_30_days()
+RETURNS INTEGER AS $$
+DECLARE
+    deleted_posts_count INTEGER;
+BEGIN
+    DELETE FROM public.posts
+    WHERE created_at < NOW() - INTERVAL '30 days';
+    
+    GET DIAGNOSTICS deleted_posts_count = ROW_COUNT;
+    
+    DELETE FROM public.devices d
+    WHERE d.last_seen < NOW() - INTERVAL '30 days'
+      AND NOT EXISTS (SELECT 1 FROM public.posts p WHERE p.device_id = d.id);
+      
+    RETURN deleted_posts_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 INSERT INTO public.events (title, description, starts_at, requirements, image_url) VALUES
     ('دوري كرة القدم بين الفصول', 'المباراة الافتتاحية بين فصل 2B وفصل 3A على ملعب المدرسة الرئيسي.', NOW() + INTERVAL '2 days', 'الزي الرياضي المدرسي، الالتزام بالروح الرياضية', NULL),
     ('معرض الابتكار والعلوم', 'عرض مشاريع الروبوتات والذكاء الاصطناعي والتجارب العلمية بمشاركة طلاب المرحلة الثانوية.', NOW() + INTERVAL '5 days', 'تسجيل المشروع لدى مشرف النشاط الميداني', NULL)

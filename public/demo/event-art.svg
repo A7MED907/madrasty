@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bgGradArt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF8DB" />
+      <stop offset="100%" stop-color="#F4E9C0" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bgGradArt)" />
+  
+  <!-- Subtle decorative swirls -->
+  <circle cx="160" cy="180" r="100" fill="#E0654B" fill-opacity="0.08" />
+  <circle cx="640" cy="220" r="120" fill="#5B6B3A" fill-opacity="0.08" />
+
+  <!-- Painter's Palette in center -->
+  <g transform="translate(380, 200)">
+    <!-- Wooden Palette Base -->
+    <path d="M-90 -20 C-110 -80 -20 -110 50 -70 C120 -30 110 50 60 85 C10 120 -40 100 -70 80 C-85 70 -90 50 -80 40 C-70 30 -50 25 -50 5 C-50 -15 -75 -10 -90 -20 Z" fill="#EBDDC7" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round" />
+    <!-- Thumbhole -->
+    <ellipse cx="45" cy="40" rx="14" ry="18" fill="#FFF8DB" stroke="#2B2A26" stroke-width="3" />
+    
+    <!-- Paint Blobs -->
+    <circle cx="-50" cy="-45" r="12" fill="#5B6B3A" />
+    <circle cx="-10" cy="-65" r="13" fill="#D49228" />
+    <circle cx="35" cy="-50" r="12" fill="#E0654B" />
+    <circle cx="70" cy="-15" r="11" fill="#47542C" />
+    <circle cx="-40" cy="45" r="10" fill="#35726D" />
+  </g>
+
+  <!-- Brushes Crossing Behind/Through -->
+  <g transform="translate(430, 185) rotate(42)">
+    <!-- Brush 1 -->
+    <rect x="-6" y="-120" width="12" height="170" rx="4" fill="#8C5A0A" stroke="#2B2A26" stroke-width="2.5" />
+    <!-- Metal Ferrule -->
+    <rect x="-7" y="-135" width="14" height="20" rx="2" fill="#9E9A90" stroke="#2B2A26" stroke-width="2" />
+    <!-- Bristles -->
+    <path d="M-7 -135 C-7 -155 0 -165 0 -165 C0 -165 7 -155 7 -135 Z" fill="#2B2A26" />
+    <!-- Paint Tip -->
+    <path d="M-4 -152 C-4 -165 0 -165 0 -165 C0 -165 4 -152 4 -152 Z" fill="#5B6B3A" />
+  </g>
+
+  <!-- Classical Framed Canvas on Left -->
+  <g transform="translate(190, 200) rotate(-6)">
+    <rect x="-55" y="-65" width="110" height="130" rx="6" fill="#FFFDF9" stroke="#2B2A26" stroke-width="4" />
+    <rect x="-42" y="-52" width="84" height="104" rx="3" fill="#EFF6EC" stroke="#5B6B3A" stroke-width="1.5" />
+    <!-- Minimal Mountain & Sun Painting -->
+    <circle cx="15" cy="-25" r="10" fill="#D49228" />
+    <polygon points="-35,35 -5,-15 15,15 35,35" fill="#5B6B3A" />
+  </g>
+
+  <!-- Color Swatches on Right -->
+  <g transform="translate(590, 210) rotate(12)">
+    <rect x="-35" y="-50" width="70" height="100" rx="8" fill="#FFFDF9" stroke="#2B2A26" stroke-width="3" />
+    <rect x="-25" y="-40" width="50" height="22" rx="4" fill="#E0654B" />
+    <rect x="-25" y="-12" width="50" height="22" rx="4" fill="#D49228" />
+    <rect x="-25" y="16" width="50" height="22" rx="4" fill="#5B6B3A" />
+  </g>
+</svg>

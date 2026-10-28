@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState, useCallback } from 'react';
+import React, { Suspense, useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Post, PostCategory } from '@/types/database';
 import CategoryFilter from '@/components/CategoryFilter';
@@ -135,6 +135,66 @@ function FeedContent() {
     setPosts((prev) => prev.filter((p) => p.id !== postId));
   };
 
+  const postRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  // FLIP smooth re-ranking animation when a post is boosted
+  const handlePostBoost = (postId: string, newCount: number) => {
+    // 1. First: Record current bounding box positions
+    const prevTops = new Map<string, number>();
+    postRefs.current.forEach((el, id) => {
+      if (el) {
+        prevTops.set(id, el.getBoundingClientRect().top);
+      }
+    });
+
+    // Re-rank posts in state
+    setPosts((prev) => {
+      const updated = prev.map((p) => {
+        if (p.id === postId) {
+          const hoursSince = Math.max(0, (Date.now() - new Date(p.created_at).getTime()) / (1000 * 60 * 60));
+          const score = p.resolved_at ? 0 : newCount / Math.pow(hoursSince + 2.0, 1.2);
+          return { ...p, likes_count: newCount, ranking_score: score };
+        }
+        return p;
+      });
+
+      return [...updated].sort((a, b) => {
+        const aResolved = a.resolved_at ? 1 : 0;
+        const bResolved = b.resolved_at ? 1 : 0;
+        if (aResolved !== bResolved) return aResolved - bResolved;
+        return (b.ranking_score || 0) - (a.ranking_score || 0);
+      });
+    });
+
+    // 2. Invert & Play: Animate using hardware-accelerated transform only
+    requestAnimationFrame(() => {
+      postRefs.current.forEach((el, id) => {
+        if (!el) return;
+        const oldTop = prevTops.get(id);
+        if (oldTop === undefined) return;
+        const newTop = el.getBoundingClientRect().top;
+        const deltaY = oldTop - newTop;
+
+        if (deltaY !== 0) {
+          el.style.transform = `translateY(${deltaY}px)`;
+          el.style.transition = 'none';
+
+          requestAnimationFrame(() => {
+            el.style.transition = 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)';
+            el.style.transform = 'translateY(0px)';
+
+            const handleTransitionEnd = () => {
+              el.style.transform = '';
+              el.style.transition = '';
+              el.removeEventListener('transitionend', handleTransitionEnd);
+            };
+            el.addEventListener('transitionend', handleTransitionEnd);
+          });
+        }
+      });
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Subtle compact top bar: Small link to News + Tiny refresh icon (no clutter) */}
@@ -216,19 +276,31 @@ function FeedContent() {
           </div>
         ) : (
           posts.map((post) => (
-            <PostCard
+            <div
               key={post.id}
-              post={post}
-              onLikeChange={(postId, liked, count) => {
-                setPosts((prev) =>
-                  prev.map((p) =>
-                    p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
-                  )
-                );
+              ref={(el) => {
+                if (el) {
+                  postRefs.current.set(post.id, el);
+                } else {
+                  postRefs.current.delete(post.id);
+                }
               }}
-              onResolvedToggle={handlePostResolvedToggle}
-              onPostDelete={handlePostDelete}
-            />
+              className="will-change-transform"
+            >
+              <PostCard
+                post={post}
+                onLikeChange={(postId, liked, count) => {
+                  setPosts((prev) =>
+                    prev.map((p) =>
+                      p.id === postId ? { ...p, is_liked_by_me: liked, likes_count: count } : p
+                    )
+                  );
+                }}
+                onBoost={handlePostBoost}
+                onResolvedToggle={handlePostResolvedToggle}
+                onPostDelete={handlePostDelete}
+              />
+            </div>
           ))
         )}
       </div>

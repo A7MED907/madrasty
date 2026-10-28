@@ -98,7 +98,7 @@ export const ar = {
     afterCloseTitle: 'الشيفت خلص',
     deepNightTitle: 'الشيفت لسه مبدأش!',
     opensAtPrefix: 'ميعاد فتح اللوحة:',
-    opensAtSuffix: 'صباحاً بتوقيت المدرسة',
+    opensAtSuffix: 'بتوقيت المدرسة',
     seeYouTomorrow: 'نلقاكم غداً الساعة',
     closedNotice: 'لوحة الإعلانات المدرسية مغلقة حالياً خارج ساعات الدوام الرسمي لحماية أوقات راحة الطلاب والمعلمين.',
     autoRefreshIn: 'سيتم تحديث الصفحة وفتح اللوحة تلقائياً بعد:',

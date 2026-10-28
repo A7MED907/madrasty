@@ -90,7 +90,8 @@ export default function NewPostPage() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!device?.hasBoundClass) {
+    const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+    if (!device?.hasBoundClass && !isDemoMode) {
       setErrorMessage(t.classes.scanQrPrompt);
       return;
     }
@@ -169,8 +170,9 @@ export default function NewPostPage() {
     );
   }
 
-  // Requirement 1: If device is not bound to a class, only show the QR prompt message
-  if (!device?.hasBoundClass) {
+  // Requirement 1: If device is not bound to a class, only show the QR prompt message (bypassed in DEMO_MODE)
+  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+  if (!device?.hasBoundClass && !isDemoMode) {
     return (
       <div className="space-y-5 pb-8">
         <div className="flex items-center justify-between border-b border-[#2B2A26]/8 pb-3">
@@ -250,8 +252,8 @@ export default function NewPostPage() {
         </div>
       )}
 
-      {/* Live Cooldown Countdown */}
-      {cooldownSeconds !== null && (
+      {/* Live Cooldown Countdown (bypassed in DEMO_MODE) */}
+      {cooldownSeconds !== null && !isDemoMode && (
         <CooldownTimer
           remainingSeconds={cooldownSeconds}
           onFinish={() => setCooldownSeconds(null)}

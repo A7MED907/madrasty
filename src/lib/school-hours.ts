@@ -83,6 +83,20 @@ export function computeSchoolGateState(
   // 4 hours before opening time (240 minutes)
   const fourHoursBeforeOpenMin = (openMin - 240 + 1440) % 1440;
 
+  // 0. Demo Mode Bypass (Presentation deployment)
+  if (process.env.DEMO_MODE === 'true' || process.env.NEXT_PUBLIC_DEMO_MODE === 'true') {
+    return {
+      isOpen: true,
+      state: 'open',
+      openTime: config.open,
+      closeTime: config.close,
+      override: 'force_open',
+      cairoTimeStr: timeStr,
+      secondsUntilOpen: 0,
+      nextOpenTimestampMs: Date.now(),
+    };
+  }
+
   // 1. Manual Overrides
   if (config.override === 'force_open') {
     return {

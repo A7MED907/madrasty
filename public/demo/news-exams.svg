@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bgGradExams" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6F1E7" />
+      <stop offset="100%" stop-color="#E5DDD0" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bgGradExams)" />
+  
+  <!-- Subtle circular backdrop -->
+  <circle cx="400" cy="200" r="150" fill="#5B6B3A" fill-opacity="0.08" />
+
+  <!-- Exam / Clipboard in center -->
+  <g transform="translate(400, 200)">
+    <!-- Board Base -->
+    <rect x="-85" y="-115" width="170" height="230" rx="14" fill="#EBDDC7" stroke="#2B2A26" stroke-width="4.5" />
+    <!-- Paper Sheet -->
+    <rect x="-70" y="-85" width="140" height="185" rx="6" fill="#FFFDF9" stroke="#2B2A26" stroke-width="2" />
+    <!-- Clip on top -->
+    <rect x="-35" y="-125" width="70" height="26" rx="6" fill="#5B6B3A" stroke="#2B2A26" stroke-width="3" />
+    <circle cx="0" cy="-112" r="5" fill="#FFFDF9" />
+    
+    <!-- Checklist items -->
+    <!-- Line 1 -->
+    <circle cx="-50" cy="-55" r="7" fill="#5B6B3A" />
+    <path d="M-53 -55 L-51 -53 L-47 -57" fill="none" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round" />
+    <line x1="-35" y1="-55" x2="48" y2="-55" stroke="#2B2A26" stroke-width="3.5" stroke-linecap="round" />
+    
+    <!-- Line 2 -->
+    <circle cx="-50" cy="-25" r="7" fill="#5B6B3A" />
+    <path d="M-53 -25 L-51 -23 L-47 -27" fill="none" stroke="#FFFDF9" stroke-width="2" stroke-linecap="round" />
+    <line x1="-35" y1="-25" x2="35" y2="-25" stroke="#2B2A26" stroke-width="3.5" stroke-linecap="round" />
+
+    <!-- Line 3 -->
+    <circle cx="-50" cy="5" r="7" fill="#D49228" />
+    <line x1="-35" y1="5" x2="52" y2="5" stroke="#2B2A26" stroke-width="3.5" stroke-linecap="round" />
+
+    <!-- Line 4 -->
+    <circle cx="-50" cy="35" r="7" fill="none" stroke="#6E6B63" stroke-width="2" />
+    <line x1="-35" y1="35" x2="40" y2="35" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+
+    <!-- Line 5 -->
+    <circle cx="-50" cy="65" r="7" fill="none" stroke="#6E6B63" stroke-width="2" />
+    <line x1="-35" y1="65" x2="25" y2="65" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+  </g>
+
+  <!-- Pen next to it -->
+  <g transform="translate(540, 220) rotate(22)">
+    <rect x="-8" y="-90" width="16" height="150" rx="5" fill="#5B6B3A" stroke="#2B2A26" stroke-width="3" />
+    <polygon points="-8,60 8,60 0,85" fill="#D49228" stroke="#2B2A26" stroke-width="2.5" />
+    <circle cx="0" cy="85" r="2" fill="#2B2A26" />
+    <rect x="-6" y="-70" width="4" height="60" rx="2" fill="#FFFDF9" opacity="0.4" />
+  </g>
+
+  <!-- Ruler on left -->
+  <g transform="translate(260, 205) rotate(-18)">
+    <rect x="-18" y="-100" width="36" height="200" rx="6" fill="#FCECE6" stroke="#2B2A26" stroke-width="3" />
+    <line x1="18" y1="-80" x2="4" y2="-80" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="-60" x2="8" y2="-60" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="-40" x2="4" y2="-40" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="-20" x2="8" y2="-20" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="0" x2="4" y2="0" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="20" x2="8" y2="20" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="40" x2="4" y2="40" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="60" x2="8" y2="60" stroke="#E0654B" stroke-width="2" />
+    <line x1="18" y1="80" x2="4" y2="80" stroke="#E0654B" stroke-width="2" />
+  </g>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bgGradLibrary" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF8DB" />
+      <stop offset="100%" stop-color="#F2E6C2" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bgGradLibrary)" />
+  
+  <!-- Subtle circular accent -->
+  <circle cx="400" cy="190" r="140" fill="#5B6B3A" fill-opacity="0.08" />
+
+  <!-- Open Book in Center -->
+  <g transform="translate(400, 200)">
+    <!-- Book Spine & Pages -->
+    <path d="M0 45 C-40 30 -90 35 -140 50 V-65 C-90 -75 -40 -70 0 -55 C40 -70 90 -75 140 -65 V50 C90 35 40 30 0 45 Z" fill="#FFFDF9" stroke="#2B2A26" stroke-width="4.5" stroke-linejoin="round" />
+    <!-- Spine Line -->
+    <line x1="0" y1="-55" x2="0" y2="45" stroke="#5B6B3A" stroke-width="4" />
+    <!-- Page text lines Left -->
+    <line x1="-120" y1="-45" x2="-25" y2="-40" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="-120" y1="-25" x2="-35" y2="-20" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="-120" y1="-5" x2="-20" y2="0" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="-120" y1="15" x2="-40" y2="20" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+
+    <!-- Page text lines Right -->
+    <line x1="25" y1="-40" x2="120" y2="-45" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="35" y1="-20" x2="120" y2="-25" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="20" y1="0" x2="120" y2="-5" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    <line x1="40" y1="20" x2="120" y2="15" stroke="#6E6B63" stroke-width="3" stroke-linecap="round" opacity="0.6" />
+    
+    <!-- Bookmark Ribbon -->
+    <path d="M0 -55 V20 L10 10 L20 20 V-50" fill="#E0654B" />
+  </g>
+
+  <!-- Stack of Books Left -->
+  <g transform="translate(180, 220)">
+    <!-- Bottom Book -->
+    <rect x="-45" y="25" width="90" height="24" rx="4" fill="#5B6B3A" stroke="#2B2A26" stroke-width="3" />
+    <!-- Middle Book -->
+    <rect x="-40" y="-3" width="80" height="22" rx="4" fill="#D49228" stroke="#2B2A26" stroke-width="3" />
+    <!-- Top Book (Tilted) -->
+    <g transform="rotate(-8)">
+      <rect x="-35" y="-30" width="75" height="22" rx="4" fill="#35726D" stroke="#2B2A26" stroke-width="3" />
+    </g>
+  </g>
+
+  <!-- Desk Reading Lamp Right -->
+  <g transform="translate(620, 200)">
+    <circle cx="0" cy="0" r="45" fill="#FFFDF9" stroke="#5B6B3A" stroke-width="3" />
+    <!-- Base -->
+    <ellipse cx="0" cy="28" rx="20" ry="6" fill="#2B2A26" />
+    <!-- Arm -->
+    <path d="M0 28 C-5 10 -15 0 -8 -15" fill="none" stroke="#2B2A26" stroke-width="3.5" stroke-linecap="round" />
+    <!-- Shade -->
+    <path d="M-18 -15 L2 -30 L10 -18 L-6 -8 Z" fill="#5B6B3A" stroke="#2B2A26" stroke-width="2" />
+    <!-- Light Beam -->
+    <polygon points="-6,-8 10,-18 35,15 -10,25" fill="#FFF8DB" fill-opacity="0.6" />
+  </g>
+</svg>

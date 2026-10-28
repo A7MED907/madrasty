@@ -55,6 +55,29 @@ interface AdminUser {
   isProtected?: boolean;
 }
 
+function format24hDateTime(dInput: string | Date): string {
+  if (!dInput) return '';
+  const d = new Date(dInput);
+  return d.toLocaleString('ar-EG', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function format24hTimeOnly(dInput: string | Date): string {
+  if (!dInput) return '';
+  const d = new Date(dInput);
+  return d.toLocaleTimeString('ar-EG', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
 export default function AdminDashboardPage() {
   // Auth state
   const [adminUser, setAdminUser] = useState<{ id: string; username: string; role: 'owner' | 'admin' } | null>(null);
@@ -886,8 +909,8 @@ export default function AdminDashboardPage() {
                             <p className="line-clamp-2 text-xs leading-relaxed text-[#2B2A26]" title={post.body}>
                               {post.body}
                             </p>
-                            <span className="text-[10px] text-[#6E6B63] block mt-1">
-                              {new Date(post.created_at).toLocaleString('ar-SA')}
+                            <span className="text-[10px] text-[#6E6B63] block mt-1 font-mono">
+                              {format24hDateTime(post.created_at)}
                             </span>
                           </td>
 
@@ -1039,7 +1062,7 @@ export default function AdminDashboardPage() {
                             <span>•</span>
                             <span className="font-mono">#{post.short_device_id}</span>
                             <span>•</span>
-                            <span>{new Date(post.created_at).toLocaleTimeString('ar-SA')}</span>
+                            <span className="font-mono">{format24hTimeOnly(post.created_at)}</span>
                           </p>
                         </div>
 
@@ -1149,7 +1172,7 @@ export default function AdminDashboardPage() {
 
                       <div className="mt-3 flex items-center gap-2 text-xs font-bold text-[#5B6B3A]">
                         <Clock className="h-3.5 w-3.5" />
-                        <span>{new Date(event.starts_at).toLocaleString('ar-SA')}</span>
+                        <span className="font-mono">{format24hDateTime(event.starts_at)}</span>
                       </div>
 
                       {event.requirements && (
@@ -1494,7 +1517,7 @@ export default function AdminDashboardPage() {
                       {
                         id: 'auto',
                         label: 'تلقائي حسب الدوام',
-                        desc: `تفتح الساعة ${settings.open} وتغلق ${settings.close}`,
+                        desc: `تفتح الساعة ${settings.open} وتغلق ${settings.close} (نظام 24 ساعة)`,
                       },
                       {
                         id: 'force_open',

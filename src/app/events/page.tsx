@@ -7,10 +7,11 @@ import Pushpin from '@/components/Pushpin';
 import { Calendar, Clock, AlertCircle } from 'lucide-react';
 import Image from 'next/image';
 
-// Fallback high-quality curated school event banners if no custom image is supplied
+// Tasteful local school event banners (olive/cream palette, zero remote dependencies)
 const defaultEventBanners = [
-  'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=800&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=800&auto=format&fit=crop&q=80',
+  '/demo/event-sports.svg',
+  '/demo/event-science.svg',
+  '/demo/event-art.svg',
 ];
 
 export default function EventsPage() {
@@ -29,12 +30,13 @@ export default function EventsPage() {
 
   const formatEventDate = (dateString: string) => {
     const d = new Date(dateString);
-    return d.toLocaleDateString('ar-SA', {
+    return d.toLocaleDateString('ar-EG', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: false,
     });
   };
 
@@ -111,6 +113,9 @@ export default function EventsPage() {
                     sizes="(max-width: 640px) 100vw, 540px"
                     loading="lazy"
                     className="object-cover"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = '/demo/placeholder.svg';
+                    }}
                   />
                   <div className="absolute top-3 right-3">
                     <span

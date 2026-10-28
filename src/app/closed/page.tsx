@@ -14,7 +14,9 @@ function ClosedGateContent() {
   const router = useRouter();
 
   const stateParam = (searchParams.get('state') as SchoolGateState) || 'before_open';
-  const openTimeParam = searchParams.get('open') || '07:00';
+  const rawOpenTime = searchParams.get('open') || '07:00';
+  const [openH, openM] = rawOpenTime.split(':');
+  const openTimeParam = `${(openH || '07').padStart(2, '0')}:${(openM || '00').padStart(2, '0')}`;
   const targetParam = searchParams.get('target');
 
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {

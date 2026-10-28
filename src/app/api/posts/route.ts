@@ -9,6 +9,8 @@ import {
   createPostInDb,
   upsertDevice,
   fetchSettingsMap,
+  fetchClassByCode,
+  fetchAllClasses,
 } from '@/lib/supabase-server';
 import { moderateContentWithGemini } from '@/lib/moderation';
 import { PostCategory } from '@/types/database';
@@ -92,33 +94,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check school hours settings (manual override check)
-    const settings = await fetchSettingsMap();
-    const hoursSetting = (settings.school_hours as { override?: string; open?: string; close?: string }) || {};
-    if (hoursSetting.override === 'force_closed') {
-      return NextResponse.json(
-        {
-          error: 'school_closed',
-          message: 'لوحة المشاركات مغلقة حالياً بتوجيه من إدارة المدرسة.',
-        },
-        { status: 403 }
-      );
-    }
+    const isDemoMode = process.env.DEMO_MODE === 'true';
 
-    // Enforce 2-hour cooldown between posts per device
-    const lastPostTime = await getDeviceLastPostTime(deviceId);
-    if (lastPostTime) {
-      const elapsedMs = Date.now() - lastPostTime.getTime();
-      if (elapsedMs < TWO_HOURS_IN_MS) {
-        const remainingSeconds = Math.ceil((TWO_HOURS_IN_MS - elapsedMs) / 1000);
+    // Check school hours settings (manual override check, bypassed in DEMO_MODE)
+    if (!isDemoMode) {
+      const settings = await fetchSettingsMap();
+      const hoursSetting = (settings.school_hours as { override?: string; open?: string; close?: string }) || {};
+      if (hoursSetting.override === 'force_closed') {
         return NextResponse.json(
           {
-            error: 'cooldown',
-            remainingSeconds,
-            message: `فترة تهدئة: يمكنك النشر مجدداً بعد ${Math.ceil(remainingSeconds / 60)} دقيقة.`,
+            error: 'school_closed',
+            message: 'لوحة المشاركات مغلقة حالياً بتوجيه من إدارة المدرسة.',
           },
-          { status: 429 }
+          { status: 403 }
         );
+      }
+    }
+
+    // Enforce 2-hour cooldown between posts per device (bypassed in DEMO_MODE)
+    if (!isDemoMode) {
+      const lastPostTime = await getDeviceLastPostTime(deviceId);
+      if (lastPostTime) {
+        const elapsedMs = Date.now() - lastPostTime.getTime();
+        if (elapsedMs < TWO_HOURS_IN_MS) {
+          const remainingSeconds = Math.ceil((TWO_HOURS_IN_MS - elapsedMs) / 1000);
+          return NextResponse.json(
+            {
+              error: 'cooldown',
+              remainingSeconds,
+              message: `فترة تهدئة: يمكنك النشر مجدداً بعد ${Math.ceil(remainingSeconds / 60)} دقيقة.`,
+            },
+            { status: 429 }
+          );
+        }
       }
     }
 
@@ -145,8 +153,16 @@ export async function POST(request: NextRequest) {
 
     const { category, body, authorName } = parseResult.data;
 
-    // Requirement 1: If device has no class bound, forbid posting with Arabic prompt
-    const finalClassId = device.class_id;
+    // Requirement 1: If device has no class bound, forbid posting with Arabic prompt (auto-bind in DEMO_MODE)
+    let finalClassId = device.class_id;
+    if (!finalClassId && isDemoMode) {
+      const defaultClass = (await fetchClassByCode('1A')) || (await fetchAllClasses())[0];
+      if (defaultClass) {
+        finalClassId = defaultClass.id;
+        await upsertDevice({ id: deviceId, classId: finalClassId });
+      }
+    }
+
     if (!finalClassId) {
       return NextResponse.json(
         { error: 'class_required', message: 'امسح الـ QR الموجود في فصلك عشان تقدر تنشر' },

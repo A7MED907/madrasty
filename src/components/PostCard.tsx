@@ -23,6 +23,7 @@ interface PostCardProps {
   onLikeChange?: (postId: string, liked: boolean, count: number) => void;
   onResolvedToggle?: (postId: string, newResolvedAt: string | null) => void;
   onPostDelete?: (postId: string) => void;
+  onBoost?: (postId: string, newCount: number) => void;
 }
 
 /**
@@ -104,6 +105,7 @@ export default function PostCard({
   onLikeChange,
   onResolvedToggle,
   onPostDelete,
+  onBoost,
 }: PostCardProps) {
   const { isAdmin } = useAdmin();
   const [isLiked, setIsLiked] = useState<boolean>(post.is_liked_by_me || false);
@@ -112,6 +114,14 @@ export default function PostCard({
   const [isAnimating, setIsAnimating] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [isBoosting, setIsBoosting] = useState(false);
+
+  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
+  // Sync internal likesCount with props
+  useEffect(() => {
+    setLikesCount(post.likes_count || 0);
+  }, [post.likes_count]);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -234,23 +244,46 @@ export default function PostCard({
     }
   };
 
+  // Demo Mode Action: +10 likes boost
+  const handleDemoBoost = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isBoosting) return;
+    setIsBoosting(true);
+    try {
+      const res = await fetch(`/api/posts/${post.id}/demo-boost`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLikesCount(data.likesCount);
+        onBoost?.(post.id, data.likesCount);
+      }
+    } catch (err) {
+      console.error('Failed to boost post in demo mode:', err);
+    } finally {
+      setIsBoosting(false);
+    }
+  };
+
   return (
     <article
       style={{
-        '--card-tilt': `${rotationAngle}deg`,
-        transform: `rotate(var(--card-tilt))`,
+        '--tilt': `${rotationAngle}deg`,
+        transform: 'rotate(var(--tilt))',
       } as React.CSSProperties}
-      className={`relative rounded-2xl border ${style.border} ${style.bg} p-5 sm:p-6 paper-shadow transition-shadow duration-200 hover:paper-shadow-lifted ${
+      className={`post-card-tilt relative rounded-2xl border ${style.border} ${style.bg} p-5 sm:p-6 paper-shadow transition-[box-shadow,opacity] duration-200 hover:paper-shadow-lifted ${
         isResolved ? 'opacity-90' : ''
       }`}
     >
       {/* Clean Round Thumbtack at top center with slight offset and tilt */}
       <div
-        className="absolute -top-3 z-20"
+        className="pin-container absolute -top-3 z-20"
         style={{
           left: `calc(50% + ${pinOffsetX}px)`,
-          transform: `translateX(-50%) rotate(${pinTilt}deg)`,
-        }}
+          '--pin-tilt': `${pinTilt}deg`,
+          transform: `translateX(-50%) rotate(var(--pin-tilt))`,
+        } as React.CSSProperties}
       >
         <Pushpin color={style.pinColor} />
       </div>
@@ -375,26 +408,40 @@ export default function PostCard({
           )}
         </div>
 
-        <button
-          onClick={handleToggleLike}
-          className={`group flex items-center gap-2.5 rounded-xl px-3.5 py-2 min-h-[44px] transition active:scale-95 ${
-            isLiked
-              ? 'bg-[#E0654B]/15 text-[#E0654B] ring-1 ring-[#E0654B]/30'
-              : 'bg-[#2B2A26]/5 text-[#6E6B63] hover:bg-[#2B2A26]/10 hover:text-[#2B2A26]'
-          }`}
-          aria-label={isLiked ? t.feed.liked : t.feed.like}
-        >
-          <Heart
-            className={`h-5 w-5 transition-transform duration-200 ${
+        <div className="flex items-center gap-2">
+          {isDemoMode && (
+            <button
+              type="button"
+              onClick={handleDemoBoost}
+              disabled={isBoosting}
+              className="inline-flex items-center justify-center rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold bg-[#5B6B3A]/15 text-[#5B6B3A] border border-[#5B6B3A]/30 hover:bg-[#5B6B3A] hover:text-white transition active:scale-95 disabled:opacity-50"
+              title="زيادة 10 تفاعلات (وضع العرض)"
+            >
+              +10
+            </button>
+          )}
+
+          <button
+            onClick={handleToggleLike}
+            className={`group flex items-center gap-2.5 rounded-xl px-3.5 py-2 min-h-[44px] transition active:scale-95 ${
               isLiked
-                ? `fill-[#E0654B] text-[#E0654B] ${isAnimating ? 'animate-heart-bounce' : ''}`
-                : 'text-[#6E6B63] group-hover:scale-110'
+                ? 'bg-[#E0654B]/15 text-[#E0654B] ring-1 ring-[#E0654B]/30'
+                : 'bg-[#2B2A26]/5 text-[#6E6B63] hover:bg-[#2B2A26]/10 hover:text-[#2B2A26]'
             }`}
-          />
-          <span className="font-mono text-sm font-bold text-[#2B2A26]">
-            {likesCount}
-          </span>
-        </button>
+            aria-label={isLiked ? t.feed.liked : t.feed.like}
+          >
+            <Heart
+              className={`h-5 w-5 transition-transform duration-200 ${
+                isLiked
+                  ? `fill-[#E0654B] text-[#E0654B] ${isAnimating ? 'animate-heart-bounce' : ''}`
+                  : 'text-[#6E6B63] group-hover:scale-110'
+              }`}
+            />
+            <span className="font-mono text-sm font-bold text-[#2B2A26]">
+              {likesCount}
+            </span>
+          </button>
+        </div>
       </div>
     </article>
   );

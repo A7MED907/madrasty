@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bgGradUniform" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6EC" />
+      <stop offset="100%" stop-color="#D7E6D3" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bgGradUniform)" />
+  
+  <!-- Subtle circular accent -->
+  <circle cx="400" cy="200" r="140" fill="#5B6B3A" fill-opacity="0.1" />
+
+  <!-- School Blazer / Uniform Jacket in center -->
+  <g transform="translate(400, 210)">
+    <!-- Shoulders and Body -->
+    <path d="M-80 -80 L-100 80 C-100 95 -85 105 -70 105 H70 C85 105 100 95 100 80 L80 -80 L35 -85 L0 -40 L-35 -85 Z" fill="#2B2A26" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round" />
+    
+    <!-- White Collar Shirt inside -->
+    <polygon points="0,-40 -35,-85 35,-85" fill="#FFFDF9" />
+    
+    <!-- School Tie -->
+    <polygon points="0,-45 -8,-75 8,-75" fill="#E0654B" />
+    <polygon points="0,-45 7,10 0,25 -7,10" fill="#E0654B" />
+    <!-- Diagonal Stripes on Tie -->
+    <line x1="-4" y1="-25" x2="4" y2="-15" stroke="#FFFDF9" stroke-width="2" />
+    <line x1="-5" y1="-5" x2="5" y2="5" stroke="#FFFDF9" stroke-width="2" />
+
+    <!-- Lapels -->
+    <polygon points="-35,-85 -10,-10 -55,-10" fill="#3D3C36" stroke="#2B2A26" stroke-width="2" />
+    <polygon points="35,-85 10,-10 55,-10" fill="#3D3C36" stroke="#2B2A26" stroke-width="2" />
+
+    <!-- School Crest / Badge on Chest Pocket -->
+    <g transform="translate(-48, 20)">
+      <path d="M-15 -18 H15 V5 C15 15 0 22 0 22 C0 22 -15 15 -15 5 Z" fill="#5B6B3A" stroke="#FFFDF9" stroke-width="1.5" />
+      <polygon points="0,-10 2,-4 8,-4 3,0 5,6 0,2 -5,6 -3,0 -8,-4 -2,-4" fill="#D49228" />
+    </g>
+
+    <!-- Buttons -->
+    <circle cx="0" cy="45" r="5" fill="#D49228" stroke="#2B2A26" stroke-width="1.5" />
+    <circle cx="0" cy="75" r="5" fill="#D49228" stroke="#2B2A26" stroke-width="1.5" />
+  </g>
+
+  <!-- Hanger Icon Top Left -->
+  <g transform="translate(230, 160)">
+    <circle cx="0" cy="0" r="45" fill="#FFFDF9" stroke="#5B6B3A" stroke-width="3" />
+    <path d="M0 -15 C-5 -25 5 -30 8 -22 C10 -15 0 -10 0 0" fill="none" stroke="#2B2A26" stroke-width="3" stroke-linecap="round" />
+    <path d="M-28 15 L0 0 L28 15 Z" fill="none" stroke="#5B6B3A" stroke-width="3.5" stroke-linejoin="round" />
+  </g>
+
+  <!-- Shield Badge Right -->
+  <g transform="translate(580, 180)">
+    <circle cx="0" cy="0" r="45" fill="#FFFDF9" stroke="#D49228" stroke-width="3" />
+    <path d="M-18 -20 H18 V5 C18 18 0 26 0 26 C0 26 -18 18 -18 5 Z" fill="#EFF6EC" stroke="#5B6B3A" stroke-width="3" />
+    <path d="M-8 2 L-2 8 L10 -4" fill="none" stroke="#5B6B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

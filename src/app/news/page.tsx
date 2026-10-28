@@ -6,6 +6,13 @@ import { formatRelativeTimeArabic } from '@/lib/format-time';
 import { t } from '@/lib/i18n';
 import Pushpin from '@/components/Pushpin';
 import { Newspaper, Clock, Megaphone } from 'lucide-react';
+import Image from 'next/image';
+
+const defaultNewsBanners = [
+  '/demo/news-exams.svg',
+  '/demo/news-uniform.svg',
+  '/demo/news-library.svg',
+];
 
 export default function NewsPage() {
   const [newsList, setNewsList] = useState<SchoolNews[]>([]);
@@ -63,26 +70,44 @@ export default function NewsPage() {
             </p>
           </div>
         ) : (
-          newsList.map((item, index) => (
-            <article
-              key={item.id}
-              className="relative rounded-2xl border border-[#2B2A26]/10 bg-white/80 p-6 paper-shadow transition hover:paper-shadow-lifted"
-            >
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
-                <Pushpin color={index % 2 === 0 ? 'olive' : 'amber'} />
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-[#5B6B3A]/10 px-3 py-1 text-xs font-bold text-[#5B6B3A] font-display">
-                  إعلان رسمي
-                </span>
-                <div className="flex items-center gap-1 text-xs text-[#6E6B63]">
-                  <Clock className="h-3.5 w-3.5" />
-                  <time dateTime={item.created_at}>
-                    {formatRelativeTimeArabic(item.created_at)}
-                  </time>
+          newsList.map((item, index) => {
+            const banner = (item as any).image_url || defaultNewsBanners[index % defaultNewsBanners.length];
+            return (
+              <article
+                key={item.id}
+                className="relative rounded-2xl border border-[#2B2A26]/10 bg-white/80 p-6 paper-shadow transition hover:paper-shadow-lifted overflow-hidden"
+              >
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20">
+                  <Pushpin color={index % 2 === 0 ? 'olive' : 'amber'} />
                 </div>
-              </div>
+
+                {banner && (
+                  <div className="relative h-36 w-full overflow-hidden rounded-xl bg-[#EBDDC7]/60 mb-4">
+                    <Image
+                      src={banner}
+                      alt={item.title}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 540px"
+                      loading="lazy"
+                      className="object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = '/demo/placeholder.svg';
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-[#5B6B3A]/10 px-3 py-1 text-xs font-bold text-[#5B6B3A] font-display">
+                    إعلان رسمي
+                  </span>
+                  <div className="flex items-center gap-1 text-xs text-[#6E6B63]">
+                    <Clock className="h-3.5 w-3.5" />
+                    <time dateTime={item.created_at}>
+                      {formatRelativeTimeArabic(item.created_at)}
+                    </time>
+                  </div>
+                </div>
 
               <h2 className="mt-3 font-display text-xl text-[#2B2A26]">
                 {item.title}
@@ -92,8 +117,9 @@ export default function NewsPage() {
                 {item.body}
               </p>
             </article>
-          ))
-        )}
+          );
+        })
+      )}
       </div>
     </div>
   );

@@ -65,76 +65,249 @@ const mockStore: MockStore = {
     {
       id: 'p-1',
       device_id: 'seed-dev-1',
-      author_name: 'طالب من 2B',
-      class_id: 'c-2b',
-      class_code: '2B',
-      class_name: 'الصف الثاني الثانوي - ب',
+      author_name: 'مريم حسن',
+      class_id: 'c-1a',
+      class_code: '1A',
+      class_name: 'الصف الأول الثانوي - أ',
       category: 'lost',
-      body: 'وجدت ساعة يد فضية في فناء المدرسة بعد الحصة الرابعة بجانب مقصف المدرسة. الساعة حالياً في الأمانات لدى المشرف الطلابي.',
+      body: 'يا جماعة نسيت مقلمة زرقاء قماش ماركة روترنج في معمل العلوم الدور التالت بعد حصة الكيمياء، فيها فلاشة عليها مشروعي ضروري جداً لو حد لقاها يوصلها للأمانات.',
       status: 'published',
-      likes_count: 7,
-      created_at: new Date(Date.now() - 3600000 * 2).toISOString(),
+      likes_count: 18,
+      created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
     },
     {
       id: 'p-2',
       device_id: 'seed-dev-2',
-      author_name: 'فاعل خير',
-      class_id: 'c-3a',
-      class_code: '3A',
-      class_name: 'الصف الثالث الثانوي - أ',
-      category: 'suggestion',
-      body: 'نقترح تمديد وقت استراحة الفسحة المدرسية 10 دقائق إضافية لتقليل التزاحم في المقصف وتمكين الطلاب من الوضوء لصلاة الظهر بهدوء.',
+      author_name: 'يوسف عادل',
+      class_id: 'c-2b',
+      class_code: '2B',
+      class_name: 'الصف الثاني الثانوي - ب',
+      category: 'lost',
+      body: 'لقيت جاكيت كحلي مقاس لارج على دكة الملعب ورا الجون بعد ماتش الفسحة. سيبته مع عم إبراهيم في أوضة التربية الرياضية عشان صاحبه يستلمه.',
       status: 'published',
-      likes_count: 14,
-      created_at: new Date(Date.now() - 3600000 * 5).toISOString(),
+      likes_count: 12,
+      created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
     },
     {
       id: 'p-3',
       device_id: 'seed-dev-3',
-      author_name: 'أحمد التميمي',
+      author_name: 'سلمى أحمد',
+      class_id: 'c-3a',
+      class_code: '3A',
+      class_name: 'الصف الثالث الثانوي - أ',
+      category: 'lost',
+      body: 'كتاب مراجعة فيزياء المعاصر عليه اسمي على أول صفحة ضاع مني في مكتبة المدرسة جنب رف المراجع. يا ريت لو حد خده بالغلط يرجعه أو يسيبه في 3A.',
+      status: 'published',
+      likes_count: 9,
+      created_at: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+    },
+    {
+      id: 'p-4',
+      device_id: 'seed-dev-4',
+      author_name: 'كريم شريف',
+      class_id: 'c-1c',
+      class_code: '1C',
+      class_name: 'الصف الأول الثانوي - ج',
+      category: 'lost',
+      body: 'في علبة سماعة بلوتوث لونها أسود ضايعة في كافتيريا المدرسة النهاردة وقت الفسحة، ياريت اللي يلاقيها يسلمها لمشرف الدور التاني وله الشكر.',
+      status: 'published',
+      likes_count: 6,
+      created_at: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
+    },
+    {
+      id: 'p-5',
+      device_id: 'seed-dev-5',
+      author_name: 'جنى هشام',
+      class_id: 'c-2a',
+      class_code: '2A',
+      class_name: 'الصف الثاني الثانوي - أ',
+      category: 'lost',
+      body: 'نسيت كارنيه المدرسة وبطاقة التأمين الصحي في شيت بلاستيك شفاف في فصل 2A بعد الحصة السادسة، محتاجاهم جداً عشان دخول الامتحانات.',
+      status: 'published',
+      likes_count: 15,
+      created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+      resolved_at: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+    },
+    {
+      id: 'p-6',
+      device_id: 'seed-dev-6',
+      author_name: 'عمر خالد',
+      class_id: 'c-3b',
+      class_code: '3B',
+      class_name: 'الصف الثالث الثانوي - ب',
+      category: 'complaint',
+      body: 'مراوح فصل 3B صوتها عالي جداً وواحدة منهم بتزيق ومش شغالة كويس، والجو بيبقى حر في الحصة الخامسة والسادسة ومش عارفين نركز مع شرح المدرسين.',
+      status: 'published',
+      likes_count: 27,
+      created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+    },
+    {
+      id: 'p-7',
+      device_id: 'seed-dev-7',
+      author_name: 'نور الشربيني',
+      class_id: 'c-2c',
+      class_code: '2C',
+      class_name: 'الصف الثاني الثانوي - ج',
+      category: 'complaint',
+      body: 'ياريت قسم الصيانة يبص على كولدير المية اللي في الدور التاني عند المعامل، المية بتاعته ضعيفة جداً وساعات بتنزل دافية ومفيش ضغط كافي.',
+      status: 'published',
+      likes_count: 23,
+      created_at: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+    },
+    {
+      id: 'p-8',
+      device_id: 'seed-dev-8',
+      author_name: 'أحمد محمود',
       class_id: 'c-1b',
       class_code: '1B',
       class_name: 'الصف الأول الثانوي - ب',
       category: 'complaint',
-      body: 'مكيف معمل الحاسب الآلي رقم 2 لا يعمل بشكل جيد منذ يومين والحرارة مرتفعة أثناء حصص البرمجة. نأمل من قسم الصيانة الفحص.',
+      body: 'طابور المقصف في الفسحة بيبقى زحمة وتدافع شديد، لو يتعمل تنظيم بطوابير معدنية أو يتقسم شباك للمرحلة الأولى وشباك للتانية والتالتة هيكون أريح بكتير.',
       status: 'published',
-      likes_count: 5,
-      created_at: new Date(Date.now() - 3600000 * 10).toISOString(),
+      likes_count: 31,
+      created_at: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
+    },
+    {
+      id: 'p-9',
+      device_id: 'seed-dev-9',
+      author_name: 'فريدة سامي',
+      class_id: 'c-2a',
+      class_code: '2A',
+      class_name: 'الصف الثاني الثانوي - أ',
+      category: 'complaint',
+      body: 'السبورة التفاعلية في قاعة التطوير التكنولوجي البروجكتور بتاعها ألوانه باهتة والخطوط مش واضحة خالص لما المستر بيشرح عليها رسومات الأحياء والفيزياء.',
+      status: 'published',
+      likes_count: 14,
+      created_at: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
+    },
+    {
+      id: 'p-10',
+      device_id: 'seed-dev-10',
+      author_name: 'زياد طارق',
+      class_id: 'c-3c',
+      class_code: '3C',
+      class_name: 'الصف الثالث الثانوي - ج',
+      category: 'complaint',
+      body: 'أبواب الحمامات في مبنى ج محتاجة تصليح للمقابض والكوالين، بعضها مبيتقفلش كويس وبنضطر نطلب من زمايلنا يقفوا برة.',
+      status: 'published',
+      likes_count: 19,
+      created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+      resolved_at: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+    },
+    {
+      id: 'p-11',
+      device_id: 'seed-dev-11',
+      author_name: 'مصطفى إبراهيم',
+      class_id: 'c-1a',
+      class_code: '1A',
+      class_name: 'الصف الأول الثانوي - أ',
+      category: 'suggestion',
+      body: 'اقتراح: ياريت يرجع دوري كرة القدم وكرة السلة بين الفصول بعد امتحانات شهر نوفمبر، ممكن يتعمل يوم الخميس في حصص النشاط لتحفيز الطلاب وتفريغ الطاقة.',
+      status: 'published',
+      likes_count: 42,
+      created_at: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+    },
+    {
+      id: 'p-12',
+      device_id: 'seed-dev-12',
+      author_name: 'حبيبة تامر',
+      class_id: 'c-2b',
+      class_code: '2B',
+      class_name: 'الصف الثاني الثانوي - ب',
+      category: 'suggestion',
+      body: 'نقترح تزويد عدد مقاعد القراءة في المكتبة المدرسية والسماح باستعارة الروايات والكتب العلمية لمدة أسبوع بدل القراءة الداخلية فقط.',
+      status: 'published',
+      likes_count: 25,
+      created_at: new Date(Date.now() - 1000 * 60 * 420).toISOString(),
+    },
+    {
+      id: 'p-13',
+      device_id: 'seed-dev-13',
+      author_name: 'مروان حسام',
+      class_id: 'c-3a',
+      class_code: '3A',
+      class_name: 'الصف الثالث الثانوي - أ',
+      category: 'suggestion',
+      body: 'ياريت يتعمل نادي برمجة وذكاء اصطناعي بعد انتهاء اليوم الدراسي في معمل الحاسب الآلي يتبادل فيه الطلاب المهتمين بالتقنية خبراتهم ومشاريعهم.',
+      status: 'published',
+      likes_count: 38,
+      created_at: new Date(Date.now() - 1000 * 60 * 600).toISOString(),
+    },
+    {
+      id: 'p-14',
+      device_id: 'seed-dev-14',
+      author_name: 'نادين كمال',
+      class_id: 'c-1c',
+      class_code: '1C',
+      class_name: 'الصف الأول الثانوي - ج',
+      category: 'suggestion',
+      body: 'اقتراح لطيف: صندوق تبادل الكتب الدراسية الخارجية للسنوات السابقة بحيث الطالب اللي ينجح يسيب كتبه للطلبة الجداد يستفادوا منها مجاناً وبدون تكلفة.',
+      status: 'published',
+      likes_count: 29,
+      created_at: new Date(Date.now() - 1000 * 60 * 840).toISOString(),
+    },
+    {
+      id: 'p-15',
+      device_id: 'seed-dev-15',
+      author_name: 'آسر شريف',
+      class_id: 'c-2c',
+      class_code: '2C',
+      class_name: 'الصف الثاني الثانوي - ج',
+      category: 'suggestion',
+      body: 'لو ممكن الإدارة تنظم يوم علمي مفتوح Science Fair يعرض فيه الطلاب تجاربهم ومشاريعهم العملية في فناء المدرسة بحضور أولياء الأمور والأساتذة.',
+      status: 'published',
+      likes_count: 34,
+      created_at: new Date(Date.now() - 1000 * 60 * 1080).toISOString(),
     },
   ],
-  likes: new Set<string>(['p-1:seed-dev-2', 'p-2:seed-dev-1', 'p-2:seed-dev-3']),
+  likes: new Set<string>(['p-1:seed-dev-2', 'p-2:seed-dev-1', 'p-6:seed-dev-3', 'p-11:seed-dev-4']),
   events: [
     {
       id: 'e-1',
-      title: 'دوري كرة القدم المدرسي (الافتتاح)',
-      description: 'المباراة الحماسية الافتتاحية لدوري الفصول بين فريقي فصل 2B وفصل 3A على ملعب المدرسة الأخضر.',
-      starts_at: new Date(Date.now() + 86400000 * 2).toISOString(),
-      requirements: 'الزي الرياضي المدرسي، الحضور في الملعب بعد الحصة السادسة',
-      image_url: null,
-      created_at: new Date().toISOString(),
+      title: 'معرض المواهب الفنية والإبداعية السنوي',
+      description: 'يستقبل المعرض إبداعات الطلاب في الرسم والنحت والتصوير الفوتوغرافي والتصميم الرقمي في الصالة الكبرى بالمدرسة مع تكريم الفائزين بجوائز تشجيعية.',
+      starts_at: new Date(Date.now() + 86400000 * 7).toISOString(),
+      requirements: 'تسليم الأعمال الفنية لمشرف التربية الفنية قبل المعرض بيومين مع كتابة الاسم والفصل بوضوح.',
+      image_url: '/demo/event-art.svg',
+      created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
     },
     {
       id: 'e-2',
-      title: 'معرض الابتكار والروبوت السنوي',
-      description: 'مشاريع الذكاء الاصطناعي، برمجة أردوينو ونماذج الطاقة المتجددة بمشاركة نخبة من طلاب المدرسة.',
-      starts_at: new Date(Date.now() + 86400000 * 5).toISOString(),
-      requirements: 'تسجيل الابتكار لدى رائد النشاط العلمي بالمعمل',
-      image_url: null,
-      created_at: new Date().toISOString(),
+      title: 'المؤتمر العلمي الأول للابتكار والذكاء الاصطناعي',
+      description: 'عرض مشاريع الروبوت والبرمجيات ونماذج الذكاء الاصطناعي التي طورها طلاب المدرسة بإشراف قسم التطوير التكنولوجي وبحضور أساتذة جامعيين.',
+      starts_at: new Date(Date.now() + 86400000 * 14).toISOString(),
+      requirements: 'إرسال ملخص الفكرة وعرض تقديمي (10 شرائح كحد أقصى) لمعلم الحاسب الآلي.',
+      image_url: '/demo/event-science.svg',
+      created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+    },
+    {
+      id: 'e-3',
+      title: 'نهائي بطولة كأس المدرسة لكرة القدم وكرة السلة',
+      description: 'المباراة الختامية لدوري الفصول بين فرق المرحلة الثانوية في الملعب الرئيسي للمدرسة يليها حفل تسليم الكأس والميداليات التذكارية.',
+      starts_at: new Date(Date.now() + 86400000 * 21).toISOString(),
+      requirements: 'التواجد بالزي الرياضي المعتمد بالملعب قبل صافرة البداية بنصف ساعة.',
+      image_url: '/demo/event-sports.svg',
+      created_at: new Date(Date.now() - 86400000 * 4).toISOString(),
     },
   ],
   news: [
     {
       id: 'n-1',
-      title: 'تدشين منصة مدرستي للوحة الإعلانات الذكية',
-      body: 'يسر إدارة المدرسة إطلاق منصة "مدرستي" لتسهيل العثور على المفقودات واستقبال مقترحات الطلاب وشكاواهم بكل سرية وبدون تسجيل دخول.',
-      created_at: new Date(Date.now() - 86400000).toISOString(),
+      title: 'جدول اختبارات شهر نوفمبر وضوابط الحضور والانتظام',
+      body: 'تعلن إدارة المدرسة عن موعد انطلاق اختبارات شهر نوفمبر لجميع صفوف المرحلة الثانوية. يبدأ طابور الصباح في موعده المعتاد الساعة 07:30 صباحاً، وتُجرى الاختبارات خلال الحصتين الثالثة والرابعة مع استكمال اليوم الدراسي وفق الخطة الزمنية المعتادة. يُرجى من الطلاب الالتزام بالحضور وعدم الغياب لضمان رصد درجات أعمال السنة بدقة.',
+      created_at: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
     },
     {
       id: 'n-2',
-      title: 'جدول المراجعات التأسيسية للاختبارات',
-      body: 'تبدأ حصص التقوية المجانية لمواد الرياضيات والفيزياء والكيمياء يوم الأحد القادم بعد انتهاء الدوام مباشرة في القاعة الكبرى.',
-      created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+      title: 'التعليمات الرسمية للزي المدرسي الموحد ولائحة الانضباط',
+      body: 'تؤكد إدارة المدرسة على جميع الطلاب والطالبات ضرورة الالتزام التام بارتداء الزي المدرسي الموحد والمظهر اللائق داخل الفصول وفناء المدرسة، والامتناع عن اصطحاب الهواتف أو استخدامها أثناء الحصص الدراسية تفعيلاً للائحة الانضباط المدرسي المعتمدة وحرصاً على توفير بيئة تعليمية نموذجية.',
+      created_at: new Date(Date.now() - 86400000).toISOString(),
+    },
+    {
+      id: 'n-3',
+      title: 'توسعة المكتبة المدرسية وتدشين ركن المطالعة الرقمية',
+      body: 'يسر إدارة الأنشطة المدرسية الإعلان عن افتتاح قسم المطالعة والكتب التفاعلية الرقمية الجديد، وتوفير أكثر من 500 عنوان كتاب ومرجع علمي جديد في مختلف مجالات المعرفة والأدب، مع إتاحة الاستعارة الأسبوعية المجانية لجميع الطلاب طوال أيام الدوام الرسمي.',
+      created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
     },
   ],
 };
@@ -570,6 +743,40 @@ export async function togglePostLike(
     post.likes_count += 1;
     return { liked: true, likesCount: post.likes_count };
   }
+}
+
+export async function boostPostLikes(
+  postId: string,
+  amount: number = 10
+): Promise<{ likesCount: number }> {
+  const supabase = getSupabase();
+
+  if (supabase) {
+    const { data: currentPost } = await supabase
+      .from('posts')
+      .select('likes_count')
+      .eq('id', postId)
+      .single();
+
+    const currentLikes = currentPost?.likes_count ?? 0;
+    const newLikes = currentLikes + amount;
+
+    await supabase
+      .from('posts')
+      .update({ likes_count: newLikes })
+      .eq('id', postId);
+
+    return { likesCount: newLikes };
+  }
+
+  // Fallback to Mock Store
+  const post = mockStore.posts.find((p) => p.id === postId);
+  if (!post) {
+    throw new Error('Post not found');
+  }
+
+  post.likes_count = (post.likes_count || 0) + amount;
+  return { likesCount: post.likes_count };
 }
 
 export async function fetchSchoolEvents(): Promise<SchoolEvent[]> {

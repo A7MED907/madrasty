@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <defs>
+    <linearGradient id="bgGradScience" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6F1E7" />
+      <stop offset="100%" stop-color="#EBE3D3" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#bgGradScience)" />
+  
+  <!-- Subtle decorative atom orbits -->
+  <g transform="translate(400, 190)">
+    <ellipse cx="0" cy="0" rx="140" ry="45" fill="none" stroke="#5B6B3A" stroke-width="2.5" stroke-opacity="0.3" transform="rotate(30)" />
+    <ellipse cx="0" cy="0" rx="140" ry="45" fill="none" stroke="#5B6B3A" stroke-width="2.5" stroke-opacity="0.3" transform="rotate(-30)" />
+    <ellipse cx="0" cy="0" rx="140" ry="45" fill="none" stroke="#5B6B3A" stroke-width="2.5" stroke-opacity="0.3" transform="rotate(90)" />
+    <circle cx="110" cy="-60" r="6" fill="#E0654B" />
+    <circle cx="-110" cy="60" r="6" fill="#D49228" />
+    <circle cx="0" cy="140" r="6" fill="#5B6B3A" />
+  </g>
+
+  <!-- Chemistry Flasks in center -->
+  <g transform="translate(350, 220)">
+    <!-- Liquid -->
+    <path d="M-40 60 L-18 -10 H18 L40 60 C42 66 38 72 32 72 H-32 C-38 72 -42 66 -40 60 Z" fill="#5B6B3A" fill-opacity="0.25" />
+    <!-- Flask Outline -->
+    <path d="M-12 -50 H12 V-20 L44 58 C49 68 41 80 30 80 H-30 C-41 80 -49 68 -44 58 L-12 -20 Z" fill="none" stroke="#2B2A26" stroke-width="4.5" stroke-linejoin="round" />
+    <rect x="-16" y="-56" width="32" height="7" rx="3.5" fill="#2B2A26" />
+    <!-- Bubbles -->
+    <circle cx="-10" cy="40" r="5" fill="#5B6B3A" />
+    <circle cx="12" cy="50" r="7" fill="#5B6B3A" />
+    <circle cx="5" cy="20" r="4" fill="#5B6B3A" />
+  </g>
+
+  <!-- Beaker next to it -->
+  <g transform="translate(470, 245)">
+    <rect x="-28" y="-45" width="56" height="60" rx="6" fill="#D49228" fill-opacity="0.2" />
+    <path d="M-30 -50 H30 V10 C30 18 24 22 16 22 H-16 C-24 22 -30 18 -30 10 Z" fill="none" stroke="#2B2A26" stroke-width="4" />
+    <line x1="-22" y1="-25" x2="-10" y2="-25" stroke="#2B2A26" stroke-width="2.5" />
+    <line x1="-22" y1="-10" x2="-6" y2="-10" stroke="#2B2A26" stroke-width="2.5" />
+    <line x1="-22" y1="5" x2="-12" y2="5" stroke="#2B2A26" stroke-width="2.5" />
+  </g>
+
+  <!-- Microscope Icon Left -->
+  <g transform="translate(180, 200)">
+    <circle cx="0" cy="0" r="50" fill="#FFFDF9" stroke="#5B6B3A" stroke-width="3" />
+    <path d="M-15 28 H15" stroke="#2B2A26" stroke-width="4" stroke-linecap="round" />
+    <path d="M0 28 V15 C15 15 18 0 15 -10" fill="none" stroke="#2B2A26" stroke-width="4" stroke-linecap="round" />
+    <rect x="-12" y="-28" width="14" height="26" rx="3" transform="rotate(25)" fill="#5B6B3A" />
+  </g>
+
+  <!-- Gear/Tech Right -->
+  <g transform="translate(630, 190)">
+    <circle cx="0" cy="0" r="45" fill="#FFFDF9" stroke="#D49228" stroke-width="3" />
+    <circle cx="0" cy="0" r="24" fill="none" stroke="#2B2A26" stroke-width="8" stroke-dasharray="14 10" />
+    <circle cx="0" cy="0" r="12" fill="#5B6B3A" />
+  </g>
+</svg>

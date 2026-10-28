@@ -105,14 +105,22 @@ body {
   padding-bottom: max(env(safe-area-inset-bottom, 1rem), 1rem);
 }
 
-/* Accessible reduced motion */
+/* Card Tilt & Pin composition across all devices (mobile & desktop) */
+.post-card-tilt {
+  transform: rotate(var(--tilt, 0deg));
+}
+
+.pin-container {
+  transform: translateX(-50%) rotate(var(--pin-tilt, 0deg));
+}
+
+/* Accessible reduced motion - disables animations/transitions without breaking static graphic transforms or layout centering */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-    transform: none !important;
   }
 }
 
