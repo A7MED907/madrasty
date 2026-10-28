@@ -36,6 +36,35 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Custom Scrollbar - Olive & Cream Paper Theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #5B6B3A #F1EAE0;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #F1EAE0;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #5B6B3A;
+  border-radius: 9999px;
+  border: 2.5px solid #F1EAE0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #47542C;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: #384323;
+}
+
 .font-display {
   font-family: var(--font-lalezar), cursive, sans-serif;
 }
