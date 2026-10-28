@@ -1,6 +1,6 @@
 /**
  * مدرستي (Madrasty) - Content Moderation Engine
- * 1. Cheap local bad-words filter (Arabic, Egyptian slang, Franco-Arabic)
+ * 1. Fast local bad-words filter (Arabic, Egyptian slang, insults, Franco-Arabic)
  * 2. Gemini API AI Safety Analysis with fail-safe to pending_review
  */
 
@@ -10,44 +10,122 @@ interface ModerationResult {
 }
 
 // -----------------------------------------------------------------------------
-// 1. Local Bad-Words Filter (First Fast & Cheap Layer)
+// 1. Local Bad-Words & Slurs Filter (First Fast & Strict Layer)
 // -----------------------------------------------------------------------------
 
 const BAD_WORDS_ROOTS = [
+  // Animals used as insults
+  'كلب',
+  'كلبه',
+  'كلاب',
+  'حيوان',
+  'حيوانه',
+  'حيوانات',
+  'حمار',
+  'حماره',
+  'حمير',
+  'بغل',
+  'بغله',
+  'ثور',
+  'تيس',
+  'خنزير',
+  'قرد',
+
+  // Stupidity and intellectual slurs
+  'غبي',
+  'غبيه',
+  'اغبياء',
+  'اهبل',
+  'هبله',
+  'هبل',
+  'عبيط',
+  'عبيطه',
+  'عبطاء',
+  'متخلف',
+  'متخلفه',
+  'متخلفين',
+  'مختل',
+  'مجنون',
+  'معتوه',
+  'مغفل',
+
+  // Moral & behavioral insults
+  'حقير',
+  'حقيره',
+  'حقراء',
+  'سافل',
+  'سافله',
+  'سفله',
+  'واطي',
+  'واطيه',
+  'قذر',
+  'قذره',
+  'اقذار',
+  'وسخ',
+  'وسخه',
+  'اوساخ',
+  'نجس',
+  'نجسه',
+  'منحط',
+  'منحطه',
+  'زفت',
+  'سرسجي',
+  'صايع',
+  'بلطجي',
+
+  // Severe curses & insults
+  'ابن الكلب',
+  'ابن كلب',
+  'ابن الوسخه',
+  'ابن وسخه',
+  'ابن الحرام',
+  'ابن حرام',
+  'ابن الشرموطه',
+  'ابن شرموطه',
+  'ابن القحبه',
   'شرموط',
   'شرموطه',
+  'شرميط',
+  'شرايط',
   'قحب',
-  'قحبة',
+  'قحبه',
+  'قحاب',
   'منيوك',
-  'منيوكة',
+  'منيوكه',
   'كس',
   'كسم',
   'كسمك',
+  'كس امك',
+  'كس اختك',
   'طيز',
   'طيزك',
   'عرص',
-  'عرصة',
+  'عرصه',
+  'معرص',
   'خول',
   'خوله',
   'متناك',
+  'تناك',
   'زب',
   'زبي',
   'سكس',
-  'دعارة',
-  'وسخ',
-  'ابن الكلب',
-  'ابن كلب',
-  'ابن الوسخة',
-  'يا كلب',
-  'يا حمار',
-  'حقير',
-  'نجس',
+  'دعاره',
+  'دعار',
+
   // Franco-Arabic common roots
+  'kalb',
+  'kelb',
+  '7ayawan',
+  'hayawan',
+  '7mar',
+  'hmar',
+  'ghabi',
+  'wes5a',
+  'wesxa',
   'kossom',
   'kosom',
   'sharmouta',
   'sharmoota',
-  '7mar',
   'manyook',
   'sharmot',
   'teez',
@@ -77,7 +155,7 @@ function normalizeArabicText(text: string): string {
   // Normalize Yaa variants
   cleaned = cleaned.replace(/ى/g, 'ي');
 
-  // Replace duplicate repeated letters (e.g. يااااحمار -> ياحمار)
+  // Replace duplicate repeated letters (e.g. كللللب -> كلب)
   cleaned = cleaned.replace(/(.)\1{2,}/g, '$1');
 
   // Remove symbols, underscores, and extra spaces
@@ -93,12 +171,12 @@ export function checkLocalBadWords(text: string): ModerationResult | null {
   const normalized = normalizeArabicText(text);
 
   for (const word of BAD_WORDS_ROOTS) {
-    // Check as whole word or boundary match
-    const regex = new RegExp(`(^|\\s)${word}(\\s|$)`, 'i');
-    if (regex.test(normalized) || normalized.includes(word)) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(^|\\s|[.,!?;])(يا|ال|وال|فال|بال|كال)?${escaped}(\\s|[.,!?;]|$)`, 'i');
+    if (regex.test(normalized)) {
       return {
         safe: false,
-        reason: 'تم رصد ألفاظ تخالف معايير المجتمع المدرسي عبر الفلتر المحلي.',
+        reason: 'تم رصد ألفاظ غير لائقة ومخالفة لقواعد الاحترام المتبادل في المجتمع المدرسي.',
       };
     }
   }
@@ -111,7 +189,7 @@ export function checkLocalBadWords(text: string): ModerationResult | null {
 // -----------------------------------------------------------------------------
 
 export async function moderateContentWithGemini(text: string): Promise<ModerationResult> {
-  // Step 1: Run cheap local filter first
+  // Step 1: Run fast local filter first (always enforced, even in demo mode!)
   const localCheck = checkLocalBadWords(text);
   if (localCheck && !localCheck.safe) {
     return localCheck;
