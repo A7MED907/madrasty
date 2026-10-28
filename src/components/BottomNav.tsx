@@ -45,14 +45,13 @@ export default function BottomNav() {
         role="navigation"
         aria-label="التنقل الرئيسي"
         dir="ltr"
-        className="relative mx-auto flex h-16 max-w-sm items-center justify-between rounded-full border border-[#2B2A26]/10 bg-white/95 p-1.5 floating-nav-shadow backdrop-blur-md pointer-events-auto"
+        className="relative mx-auto grid grid-cols-3 h-16 max-w-sm items-center rounded-full border border-[#2B2A26]/10 bg-white/95 p-1.5 floating-nav-shadow backdrop-blur-md pointer-events-auto"
       >
         {/* Sliding active indicator */}
         {activeIndex !== -1 && (
           <span
-            className="absolute top-1.5 bottom-1.5 left-1.5 rounded-full bg-[#5B6B3A] shadow-sm transition-transform duration-300 ease-out z-0 pointer-events-none"
+            className="absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-[#5B6B3A] shadow-sm transition-transform duration-300 ease-out z-0 pointer-events-none"
             style={{
-              width: 'calc((100% - 12px) / 3)',
               transform: `translateX(calc(${activeIndex} * 100%))`,
             }}
             aria-hidden="true"
