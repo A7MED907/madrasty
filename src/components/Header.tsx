@@ -16,7 +16,7 @@ export default function Header() {
         {/* Brand Wordmark Only */}
         <Link
           href="/"
-          className="font-display text-2xl sm:text-3xl text-[#2B2A26] tracking-normal hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
+          className="font-display text-2xl sm:text-3xl text-[#5B6B3A] tracking-normal hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
         >
           {brand.schoolName}
         </Link>
