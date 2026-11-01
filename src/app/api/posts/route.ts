@@ -197,33 +197,34 @@ export async function POST(request: NextRequest) {
       await upsertDevice({ id: deviceId, displayName: authorName });
     }
 
+    // If student explicitly requested human/admin review
+    if (requestAdminReview) {
+      const pendingPost = await createPostInDb({
+        deviceId,
+        classId: finalClassId,
+        authorName,
+        category: category as PostCategory,
+        body,
+        status: 'pending_review',
+      });
+
+      const res = NextResponse.json({
+        success: true,
+        pendingReview: true,
+        post: pendingPost,
+        message: 'تم إرسال مشاركتك لمراجعة إدارة المدرسة بناءً على طلبك.',
+        token: newSignedToken || undefined,
+      });
+      if (newSignedToken) {
+        res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+      }
+      return res;
+    }
+
     // AI & Local Moderation Check
     const moderation = await moderateContentWithGemini(body);
 
     if (!moderation.safe) {
-      // If the user explicitly requested admin review:
-      if (requestAdminReview) {
-        await createPostInDb({
-          deviceId,
-          classId: finalClassId,
-          authorName,
-          category: category as PostCategory,
-          body,
-          status: 'pending_review',
-        });
-
-        const res = NextResponse.json({
-          success: true,
-          pendingReview: true,
-          message: 'تم إرسال مشاركتك لمراجعة إدارة المدرسة بناءً على طلبك.',
-          token: newSignedToken || undefined,
-        });
-        if (newSignedToken) {
-          res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
-        }
-        return res;
-      }
-
       // Default: REJECT the post immediately! No post is created, nothing is published to the board.
       const res = NextResponse.json(
         {

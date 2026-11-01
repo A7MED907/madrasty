@@ -3,12 +3,15 @@ import { SchoolClass, Device, Post, PostCategory, PostStatus, SchoolEvent, Schoo
 
 let supabaseClient: SupabaseClient | null = null;
 
+const DEFAULT_SUPABASE_URL = 'https://gutfialvajovxhjfsrln.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_secret_iHtAbNMa1dJgnSIv61ArMQ_vDBnF_Yj';
+
 export function isSupabaseConfigured(): boolean {
   if (process.env.DISABLE_DATABASE === 'true') {
     return false;
   }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || DEFAULT_SUPABASE_KEY;
   return Boolean(
     url &&
     key &&
@@ -22,9 +25,11 @@ export function getSupabase(): SupabaseClient | null {
     return null;
   }
   if (!supabaseClient) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY || DEFAULT_SUPABASE_KEY;
     supabaseClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      url,
+      key,
       {
         auth: {
           persistSession: false,
@@ -680,7 +685,7 @@ export async function createPostInDb(params: {
     author_name: params.authorName,
     category: params.category,
     body: params.body,
-    status: 'published',
+    status: postStatus,
     likes_count: 0,
     created_at: now,
     is_liked_by_me: false,
@@ -829,7 +834,7 @@ export async function fetchAdminPosts(filter?: 'all' | 'pending_review'): Promis
   if (supabase) {
     let query = supabase
       .from('posts')
-      .select('*, classes(code, name), devices(id, user_agent, can_post)')
+      .select('*, classes(code, name), devices!posts_device_id_fkey(id, user_agent, can_post)')
       .order('created_at', { ascending: false });
 
     if (filter === 'pending_review') {

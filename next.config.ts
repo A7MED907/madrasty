@@ -32,6 +32,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_DEMO_MODE: 'true',
+    DEMO_MODE: 'true',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://gutfialvajovxhjfsrln.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_iHtAbNMa1dJgnSIv61ArMQ_vDBnF_Yj',
+    DISABLE_DATABASE: 'false',
+  },
   cacheComponents: true,
   partialPrefetching: true,
   images: {
