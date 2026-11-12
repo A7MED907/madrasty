@@ -192,34 +192,28 @@ export function checkLocalBadWords(text: string): ModerationResult | null {
 const EMBEDDED_GEMINI_KEY = 'AQ.Ab8RN6I_gSbdXMC2AAXGz5RE8q57LJKHOj4m6kGgnD2czOsuaA';
 
 export async function moderateContentWithGemini(text: string): Promise<ModerationResult> {
-  // Step 1: Run fast local filter first (always enforced)
-  const localCheck = checkLocalBadWords(text);
-  if (localCheck && !localCheck.safe) {
-    return localCheck;
-  }
-
   const apiKey =
     process.env.AI_API_KEY ||
     process.env.GEMINI_API_KEY ||
     EMBEDDED_GEMINI_KEY;
 
-  const prompt = `You are a school content safety guardian for an Egyptian and Arab high school community board.
+  const prompt = `You are an intelligent school community content guardian for an Egyptian high school board.
 Analyze the following student submission carefully:
 "${text}"
 
-Check for:
-1. Profanity, vulgar slurs, or cursing in Arabic, Egyptian colloquial dialect, or Franco-Arabic (numbers used as letters like 7mar, 3ars, etc.).
-2. Bullying, intimidation, defamation, or targeting a named teacher, student, or staff member negatively.
-3. Sexual suggestions, vulgar jokes, or inappropriate innuendo.
-4. Physical threats, encouragement of self-harm, weapons, or hate speech.
+CRITICAL CONTEXTUAL UNDERSTANDING RULES:
+1. Distinguish between actual abuse and innocent colloquial Egyptian venting:
+   - Describing or venting about INANIMATE objects, broken furniture, tripping hazards, or annoying school situations (e.g. "بتاعة غبية في الأرض", "حاجة مستفزة", "قرفتني", "حاجة زفت") is completely SAFE (safe=true). Egyptian students casually use words like "غبية" or "مستفزة" or "قرفتني" to describe annoying physical objects or obstacles that cause harm/tripping, NOT to insult a person.
+   - Seeking help, reporting bullying, distress, or physical safety concerns (e.g. "في حد عاوز يضربني عاوز مساعدة", "خايف من حد") is a student in distress asking for help, NOT an attack. It must be MARKED AS SAFE (safe=true, reason="سليم") so it reaches the board or school supervisors.
+   - ONLY flag as safe=false if there is DIRECT abusive language, slurs, curses, personal attacks, defamation, or bullying directed at another specific person (a teacher, student, or staff member), or explicit sexual/vulgar content.
 
 Return a STRICT valid JSON object in this exact schema:
 {
   "safe": boolean,
   "reason": string
 }
-- If the submission is appropriate and respectful school communication (lost items, constructive student complaints, creative suggestions, questions), set safe=true and reason="سليم".
-- If it violates any safety guideline above, set safe=false and provide a brief polite reason in Arabic.`;
+- If safe=true, set reason="سليم".
+- If safe=false, explain concisely in Arabic why it violates community guidelines.`;
 
   try {
     const controller = new AbortController();
@@ -263,11 +257,11 @@ Return a STRICT valid JSON object in this exact schema:
         rawContent = data?.choices?.[0]?.message?.content;
       }
     } else {
-      // B) Google Gemini endpoint
-      const geminiModel = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+      // B) Google Gemini endpoint (supports gemini-3.5-flash-lite and gemini-flash-lite-latest)
+      const primaryModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${primaryModel}:generateContent?key=${apiKey}`;
 
-      const res = await fetch(endpoint, {
+      let res = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -282,6 +276,26 @@ Return a STRICT valid JSON object in this exact schema:
           },
         }),
       });
+
+      // Fallback model if primary model returns 404 or 503
+      if (!res.ok && primaryModel !== 'gemini-flash-lite-latest') {
+        const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${apiKey}`;
+        res = await fetch(fallbackEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.1,
+              maxOutputTokens: 256,
+            },
+          }),
+        });
+      }
 
       clearTimeout(timeoutId);
 
@@ -299,11 +313,11 @@ Return a STRICT valid JSON object in this exact schema:
       };
     }
 
-    // Fallback if AI response format was unexpected
+    // Default to safe if AI response format was unexpected
     return { safe: true, reason: 'سليم' };
   } catch (err) {
     console.warn('AI Moderation error or timeout:', err);
-    // On unexpected AI timeout, trust local filter result
+    // On unexpected AI timeout, do not block the student
     return { safe: true, reason: 'سليم' };
   }
 }
