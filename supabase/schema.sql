@@ -40,11 +40,17 @@ CREATE TABLE IF NOT EXISTS public.devices (
     class_id UUID REFERENCES public.classes(id) ON DELETE SET NULL,
     display_name TEXT,
     can_post BOOLEAN NOT NULL DEFAULT TRUE,
+    block_reason TEXT DEFAULT NULL,
+    blocked_at TIMESTAMPTZ DEFAULT NULL,
     user_agent TEXT,
     ip_hash TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migration support for block reason and timestamp on devices
+ALTER TABLE public.devices ADD COLUMN IF NOT EXISTS block_reason TEXT DEFAULT NULL;
+ALTER TABLE public.devices ADD COLUMN IF NOT EXISTS blocked_at TIMESTAMPTZ DEFAULT NULL;
 
 -- -----------------------------------------------------------------------------
 -- 3. Posts Table

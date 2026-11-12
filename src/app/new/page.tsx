@@ -388,9 +388,18 @@ export default function NewPostPage() {
           <h2 className="font-display text-2xl text-[#2B2A26] mb-3">
             تم تقييد النشر مؤقتاً لهذا الجهاز
           </h2>
-          <p className="text-sm text-[#6E6A61] leading-relaxed mb-6 max-w-md mx-auto">
-            تم إيقاف صلاحية النشر لهذا الجهاز من قبل إدارة المدرسة لمخالفة قواعد النشر. إذا كنت ترى أن هذا الإجراء تم عن طريق الخطأ، يرجى مراجعة إدارة المدرسة.
-          </p>
+          {device?.blockReason ? (
+            <div className="my-5 p-4 rounded-2xl bg-white/80 border border-[#E0654B]/25 text-right max-w-md mx-auto shadow-xs">
+              <span className="block text-xs font-bold text-[#E0654B] mb-1.5">سبب تقييد النشر من الإدارة:</span>
+              <p className="text-sm font-medium text-[#2B2A26] leading-relaxed break-words">
+                {device.blockReason}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-[#6E6A61] leading-relaxed mb-6 max-w-md mx-auto">
+              تم إيقاف صلاحية النشر لهذا الجهاز من قبل إدارة المدرسة لمخالفة ضوابط النشر. إذا كنت ترى أن هذا الإجراء تم عن طريق الخطأ، يرجى مراجعة إدارة المدرسة.
+            </p>
+          )}
           <Link
             href="/"
             className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#5B6B3A] text-white font-semibold text-sm inline-flex items-center justify-center hover:bg-[#4A582E] transition-colors"

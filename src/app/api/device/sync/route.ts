@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
       hasBoundClass: isDemoMode || Boolean(device.class_id),
       displayName: device.display_name,
       canPost: device.can_post,
+      blockReason: device.block_reason || null,
       ...(adminSession && currentClass
         ? {
             classId: currentClass.id,

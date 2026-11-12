@@ -188,7 +188,8 @@ export function checkLocalBadWords(text: string): ModerationResult | null {
 // 2. Real AI Deep Content Analysis (Multi-Provider: Gemini, Groq, OpenAI)
 // -----------------------------------------------------------------------------
 
-// Embedded default key provided directly by user for seamless zero-config AI moderation
+// Embedded default keys provided directly by user for seamless zero-config AI moderation
+const RESPAN_API_KEY = process.env.RESPAN_API_KEY || 'P9S4Tv0u.dWbelK2XtcxY9dxGMls1MJRlhxjZraQq';
 const EMBEDDED_GEMINI_KEY = 'AQ.Ab8RN6I_gSbdXMC2AAXGz5RE8q57LJKHOj4m6kGgnD2czOsuaA';
 
 export async function moderateContentWithGemini(text: string): Promise<ModerationResult> {
@@ -197,11 +198,6 @@ export async function moderateContentWithGemini(text: string): Promise<Moderatio
   if (localCheck && !localCheck.safe) {
     return localCheck;
   }
-
-  const apiKey =
-    process.env.AI_API_KEY ||
-    process.env.GEMINI_API_KEY ||
-    EMBEDDED_GEMINI_KEY;
 
   const prompt = `You are a school content safety guardian for an Egyptian and Arab high school community board.
 Analyze the following student submission carefully:
@@ -220,6 +216,51 @@ Return a STRICT valid JSON object in this exact schema:
 }
 - If the submission is appropriate and respectful school communication (lost items, constructive student complaints, creative suggestions, questions), set safe=true and reason="سليم".
 - If it violates any safety guideline above, set safe=false and provide a brief polite reason in Arabic.`;
+
+  // Step 2: Try Respan AI (Gemini 4 Carbon) if available
+  if (RESPAN_API_KEY) {
+    try {
+      const respanController = new AbortController();
+      const respanTimeout = setTimeout(() => respanController.abort(), 4500);
+
+      const respanRes = await fetch('https://api.respan.ai/api/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${RESPAN_API_KEY}`,
+        },
+        signal: respanController.signal,
+        body: JSON.stringify({
+          model: process.env.RESPAN_MODEL || 'gemini-4-carbon',
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' },
+          temperature: 0.1,
+        }),
+      });
+
+      clearTimeout(respanTimeout);
+
+      if (respanRes.ok) {
+        const respanData = await respanRes.json();
+        const content = respanData?.choices?.[0]?.message?.content;
+        if (content) {
+          const parsed = JSON.parse(content);
+          return {
+            safe: Boolean(parsed.safe),
+            reason: parsed.reason || (parsed.safe ? 'سليم' : 'محتوى يحتاج مراجعة إدارية'),
+          };
+        }
+      }
+    } catch (respanErr) {
+      console.warn('Respan AI fallback triggered:', respanErr);
+    }
+  }
+
+  // Step 3: Google Gemini / Groq / OpenAI Provider Fallback
+  const apiKey =
+    process.env.AI_API_KEY ||
+    process.env.GEMINI_API_KEY ||
+    EMBEDDED_GEMINI_KEY;
 
   try {
     const controller = new AbortController();

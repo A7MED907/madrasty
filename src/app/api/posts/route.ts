@@ -112,7 +112,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: 'blocked',
-          message: 'تم تعليق إمكانية النشر مؤقتاً لمخالفة ضوابط المجتمع المدرسي.',
+          message: device.block_reason
+            ? `تم تعليق النشر لهذا الجهاز: ${device.block_reason}`
+            : 'تم تعليق إمكانية النشر مؤقتاً لمخالفة ضوابط المجتمع المدرسي.',
+          reason: device.block_reason || null,
         },
         { status: 403 }
       );

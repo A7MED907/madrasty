@@ -40,7 +40,7 @@ import {
   Crown,
   Heart,
 } from 'lucide-react';
-import { Post, SchoolClass, SchoolEvent, SchoolNews } from '@/types/database';
+import { Post, SchoolClass, SchoolEvent, SchoolNews, BlockedDeviceInfo } from '@/types/database';
 
 interface AdminPostItem extends Post {
   short_device_id?: string;
@@ -93,7 +93,7 @@ export default function AdminDashboardPage() {
 
   // Dashboard active tab
   const [activeTab, setActiveTab] = useState<
-    'posts' | 'queue' | 'events' | 'news' | 'classes' | 'admins' | 'settings'
+    'posts' | 'queue' | 'blocked' | 'events' | 'news' | 'classes' | 'admins' | 'settings'
   >('posts');
 
   // Filter & Search states for posts table
@@ -103,6 +103,8 @@ export default function AdminDashboardPage() {
 
   // Data states
   const [posts, setPosts] = useState<AdminPostItem[]>([]);
+  const [blockedDevices, setBlockedDevices] = useState<BlockedDeviceInfo[]>([]);
+  const [blockedSearch, setBlockedSearch] = useState('');
   const [events, setEvents] = useState<SchoolEvent[]>([]);
   const [newsList, setNewsList] = useState<SchoolNews[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -115,6 +117,18 @@ export default function AdminDashboardPage() {
 
   const [loadingData, setLoadingData] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+
+  // Block Device Modal state
+  const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
+  const [targetDeviceForBlock, setTargetDeviceForBlock] = useState<{
+    id: string;
+    studentName?: string | null;
+    className?: string | null;
+    userAgent?: string | null;
+    existingReason?: string | null;
+  } | null>(null);
+  const [blockReasonInput, setBlockReasonInput] = useState('');
+  const [blockSubmitting, setBlockSubmitting] = useState(false);
 
   // Modals state
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
@@ -201,6 +215,14 @@ export default function AdminDashboardPage() {
       })
       .catch((err) => console.error('Error loading settings:', err));
 
+    // Load Blocked Devices
+    fetch('/api/admin/devices')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.devices) setBlockedDevices(data.devices);
+      })
+      .catch((err) => console.error('Error loading blocked devices:', err));
+
     // Load Admins (if owner)
     if (adminUser.role === 'owner') {
       fetch('/api/admin/admins')
@@ -219,6 +241,124 @@ export default function AdminDashboardPage() {
       loadData();
     }
   }, [adminUser, loadData]);
+
+  // Reload blocked devices list
+  const loadBlockedDevices = useCallback(() => {
+    fetch('/api/admin/devices')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.devices) setBlockedDevices(data.devices);
+      })
+      .catch((err) => console.error('Error loading blocked devices:', err));
+  }, []);
+
+  // Filtered blocked devices
+  const filteredBlockedDevices = useMemo(() => {
+    if (!blockedSearch.trim()) return blockedDevices;
+    const q = blockedSearch.toLowerCase().trim();
+    return blockedDevices.filter(
+      (d) =>
+        (d.display_name && d.display_name.toLowerCase().includes(q)) ||
+        (d.class_code && d.class_code.toLowerCase().includes(q)) ||
+        (d.class_name && d.class_name.toLowerCase().includes(q)) ||
+        (d.user_agent && d.user_agent.toLowerCase().includes(q)) ||
+        (d.block_reason && d.block_reason.toLowerCase().includes(q)) ||
+        d.short_id.toLowerCase().includes(q)
+    );
+  }, [blockedDevices, blockedSearch]);
+
+  // Block Modal Handlers
+  const openBlockModal = (device: {
+    id: string;
+    studentName?: string | null;
+    className?: string | null;
+    userAgent?: string | null;
+    existingReason?: string | null;
+  }) => {
+    setTargetDeviceForBlock(device);
+    setBlockReasonInput(device.existingReason || '');
+    setIsBlockModalOpen(true);
+  };
+
+  const closeBlockModal = () => {
+    setIsBlockModalOpen(false);
+    setTargetDeviceForBlock(null);
+    setBlockReasonInput('');
+    setBlockSubmitting(false);
+  };
+
+  const handleConfirmBlockDevice = async (withReason: boolean) => {
+    if (!targetDeviceForBlock) return;
+    setBlockSubmitting(true);
+    try {
+      const reasonToSend = withReason ? blockReasonInput.trim().slice(0, 150) : null;
+      const res = await fetch(`/api/admin/devices/${targetDeviceForBlock.id}/toggle-block`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          canPost: false,
+          reason: reasonToSend,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.device_id === targetDeviceForBlock.id ? { ...p, device_can_post: false } : p
+          )
+        );
+        loadBlockedDevices();
+        showFeedback(data.message || 'تم حظر الجهاز من النشر بنجاح');
+        closeBlockModal();
+      } else {
+        showFeedback(data.error || 'فشل في حظر الجهاز');
+      }
+    } catch {
+      showFeedback('حدث خطأ أثناء حظر الجهاز');
+    } finally {
+      setBlockSubmitting(false);
+    }
+  };
+
+  const handleUnblockDevice = async (deviceId: string) => {
+    try {
+      const res = await fetch(`/api/admin/devices/${deviceId}/toggle-block`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ canPost: true }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPosts((prev) =>
+          prev.map((p) => (p.device_id === deviceId ? { ...p, device_can_post: true } : p))
+        );
+        setBlockedDevices((prev) => prev.filter((d) => d.id !== deviceId));
+        showFeedback(data.message || 'تم رفع الحظر عن الجهاز بنجاح');
+      } else {
+        showFeedback(data.error || 'تعذر رفع الحظر عن الجهاز');
+      }
+    } catch {
+      showFeedback('حدث خطأ أثناء رفع الحظر');
+    }
+  };
+
+  const handleToggleBlockDevice = async (deviceId?: string | null) => {
+    if (!deviceId) return;
+    // If device is in blocked list, unblock it
+    const isBlocked = blockedDevices.some((d) => d.id === deviceId);
+    if (isBlocked) {
+      await handleUnblockDevice(deviceId);
+    } else {
+      // Find info from posts
+      const p = posts.find((post) => post.device_id === deviceId);
+      openBlockModal({
+        id: deviceId,
+        studentName: p?.author_name,
+        className: p?.class_code || p?.class_name,
+        userAgent: p?.phone_model,
+      });
+    }
+  };
 
   // Handle Login Submit
   const handleLogin = async (e: React.FormEvent) => {
@@ -280,19 +420,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleToggleBlockDevice = async (deviceId?: string | null) => {
-    if (!deviceId) return;
-    const res = await fetch(`/api/admin/devices/${deviceId}/toggle-block`, { method: 'POST' });
-    const data = await res.json();
-    if (res.ok) {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.device_id === deviceId ? { ...p, device_can_post: data.canPost } : p
-        )
-      );
-      showFeedback(data.message);
-    }
-  };
+
 
   // Edit Event handlers
   const openEditEvent = (ev: SchoolEvent) => {
@@ -631,7 +759,7 @@ export default function AdminDashboardPage() {
         {/* ------------------------------------------------------------------- */}
         {/* DESKTOP KPI SUMMARY CARDS                                           */}
         {/* ------------------------------------------------------------------- */}
-        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {/* Card 1: Total Posts */}
           <button
             onClick={() => {
@@ -690,7 +818,26 @@ export default function AdminDashboardPage() {
             </p>
           </button>
 
-          {/* Card 3: Classes & Posters */}
+          {/* Card 3: Blocked Devices */}
+          <button
+            onClick={() => setActiveTab('blocked')}
+            className={`text-right rounded-3xl border p-5 paper-shadow transition group cursor-pointer ${
+              blockedDevices.length > 0
+                ? 'border-[#E0654B]/40 bg-[#FFFDF9]'
+                : 'border-[#2B2A26]/10 bg-white/95 hover:border-[#5B6B3A]/40'
+            }`}
+          >
+            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
+              <span className="text-xs font-bold">الأجهزة المحظورة</span>
+              <Ban className={`h-4 w-4 ${blockedDevices.length > 0 ? 'text-[#E0654B]' : 'text-[#6E6B63]'} group-hover:scale-110 transition`} />
+            </div>
+            <div className="font-display text-3xl text-[#2B2A26]">{blockedDevices.length}</div>
+            <p className="mt-2 text-[11px] text-[#6E6B63]">
+              {blockedDevices.length > 0 ? 'أجهزة مقيدة من النشر' : 'لا توجد أجهزة مقيدة'}
+            </p>
+          </button>
+
+          {/* Card 4: Classes & Posters */}
           <button
             onClick={() => setActiveTab('classes')}
             className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
@@ -705,7 +852,7 @@ export default function AdminDashboardPage() {
             </p>
           </button>
 
-          {/* Card 4: Events */}
+          {/* Card 5: Events */}
           <button
             onClick={() => setActiveTab('events')}
             className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
@@ -718,7 +865,7 @@ export default function AdminDashboardPage() {
             <p className="mt-2 text-[11px] text-[#6E6B63]">أنشطة مجدولة للطلاب</p>
           </button>
 
-          {/* Card 5: News */}
+          {/* Card 6: News */}
           <button
             onClick={() => setActiveTab('news')}
             className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
@@ -744,6 +891,13 @@ export default function AdminDashboardPage() {
               icon: AlertTriangle,
               count: pendingPosts.length,
               alert: pendingPosts.length > 0,
+            },
+            {
+              id: 'blocked' as const,
+              label: 'الأجهزة المحظورة',
+              icon: Ban,
+              count: blockedDevices.length,
+              alert: false,
             },
             { id: 'events' as const, label: 'الفعاليات', icon: Calendar, count: events.length },
             { id: 'news' as const, label: 'الأخبار الإدارية', icon: Newspaper, count: newsList.length },
@@ -1123,6 +1277,186 @@ export default function AdminDashboardPage() {
         )}
 
         {/* =================================================================== */}
+        {/* TAB: BLOCKED DEVICES (NEW MANAGEMENT VIEW)                           */}
+        {/* =================================================================== */}
+        {activeTab === 'blocked' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl text-[#2B2A26] flex items-center gap-2">
+                  <span>الأجهزة المحظورة من النشر</span>
+                  <span className="rounded-full bg-[#E0654B]/15 px-3 py-0.5 text-sm font-bold text-[#E0654B]">
+                    {blockedDevices.length}
+                  </span>
+                </h2>
+                <p className="text-sm text-[#6E6B63] mt-1">
+                  إدارة قائمة الأجهزة المقيدة، ومراجعة أسباب الحظر، وإلغاء الحظر بضغطة زر.
+                </p>
+              </div>
+
+              <button
+                onClick={loadBlockedDevices}
+                className="flex items-center gap-2 rounded-2xl border border-[#2B2A26]/10 bg-white px-4 py-2.5 text-xs font-bold text-[#6E6B63] hover:text-[#2B2A26] hover:bg-[#F6F1E7]/50 transition shadow-xs"
+              >
+                <RefreshCw className="h-4 w-4" />
+                <span>تحديث القائمة</span>
+              </button>
+            </div>
+
+            {/* Live Search Bar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6E6B63]/60" />
+                <input
+                  type="text"
+                  value={blockedSearch}
+                  onChange={(e) => setBlockedSearch(e.target.value)}
+                  placeholder="ابحث باسم الطالب، كود الفصل، اسم الجهاز، أو سبب الحظر..."
+                  className="w-full rounded-2xl border border-[#2B2A26]/10 bg-white py-3 pr-11 pl-4 text-sm text-[#2B2A26] placeholder-[#6E6B63]/60 focus:border-[#5B6B3A] focus:outline-hidden paper-shadow"
+                />
+              </div>
+            </div>
+
+            {/* Blocked Devices Content */}
+            {filteredBlockedDevices.length === 0 ? (
+              <div className="rounded-3xl border border-[#2B2A26]/10 bg-white/70 p-12 text-center paper-shadow">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#5B6B3A]/15 text-[#5B6B3A]">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <h3 className="font-display text-lg text-[#2B2A26]">
+                  {blockedSearch ? 'لا توجد أجهزة مطابقة للبحث' : 'لا توجد أجهزة محظورة حالياً'}
+                </h3>
+                <p className="text-xs text-[#6E6B63] mt-1 max-w-sm mx-auto">
+                  {blockedSearch
+                    ? 'جرّب كتابة كلمة بحث أخرى للوصول إلى الجهاز المطلوب.'
+                    : 'جميع أجهزة الطلاب تمتلك صلاحية النشر، ولم يتم حظر أي جهاز.'}
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#2B2A26]/10 bg-[#F6F1E7]/60 text-xs font-display text-[#6E6B63]">
+                        <th className="py-4 px-5">الطالب والفصل</th>
+                        <th className="py-4 px-4">نوع الجهاز</th>
+                        <th className="py-4 px-5">سبب الحظر الإداري</th>
+                        <th className="py-4 px-4">تاريخ الحظر</th>
+                        <th className="py-4 px-3 text-center">المشاركات</th>
+                        <th className="py-4 px-5 text-left">الإجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#2B2A26]/8 text-sm">
+                      {filteredBlockedDevices.map((device) => (
+                        <tr key={device.id} className="hover:bg-[#F6F1E7]/30 transition group">
+                          {/* Student & Class */}
+                          <td className="py-4 px-5">
+                            <div className="font-bold text-[#2B2A26]">
+                              {device.display_name || 'طالب غير محدد'}
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-1">
+                              {device.class_code ? (
+                                <span className="inline-block rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
+                                  فصل {device.class_code}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-[#6E6B63]">غير مربوط بفصل</span>
+                              )}
+                              {device.class_name && (
+                                <span className="text-[11px] text-[#6E6B63] hidden sm:inline">
+                                  ({device.class_name})
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Device user agent & short id */}
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-1.5 font-medium text-xs text-[#2B2A26]">
+                              <Smartphone className="h-3.5 w-3.5 text-[#6E6B63]" />
+                              <span>{device.user_agent}</span>
+                            </div>
+                            <span className="block text-[10px] text-[#6E6B63] font-mono mt-0.5">
+                              ID: {device.short_id}
+                            </span>
+                          </td>
+
+                          {/* Block Reason */}
+                          <td className="py-4 px-5 max-w-sm">
+                            {device.block_reason ? (
+                              <div className="rounded-xl border border-[#E0654B]/20 bg-[#FCECE6]/60 p-2.5 text-xs font-medium text-[#964028] leading-relaxed break-words">
+                                {device.block_reason}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-[#6E6B63] italic">
+                                بدون سبب محدد (مخالفة عامة)
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Blocked Date */}
+                          <td className="py-4 px-4 text-xs text-[#6E6B63]">
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5" />
+                              <span>
+                                {device.blocked_at
+                                  ? new Date(device.blocked_at).toLocaleDateString('ar-EG', {
+                                      day: 'numeric',
+                                      month: 'short',
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : 'غير محدد'}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Post count */}
+                          <td className="py-4 px-3 text-center">
+                            <span className="inline-block rounded-full bg-[#2B2A26]/5 px-2.5 py-1 text-xs font-bold text-[#2B2A26]">
+                              {device.post_count || 0}
+                            </span>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-4 px-5 text-left">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() =>
+                                  openBlockModal({
+                                    id: device.id,
+                                    studentName: device.display_name,
+                                    className: device.class_code || device.class_name,
+                                    userAgent: device.user_agent,
+                                    existingReason: device.block_reason,
+                                  })
+                                }
+                                className="rounded-xl border border-[#2B2A26]/10 bg-white px-2.5 py-1.5 text-xs font-bold text-[#6E6B63] hover:text-[#2B2A26] hover:bg-[#F6F1E7] transition shadow-xs"
+                                title="تعديل سبب الحظر"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                onClick={() => handleUnblockDevice(device.id)}
+                                className="flex items-center gap-1.5 rounded-xl bg-[#5B6B3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4A582E] transition active:scale-95 shadow-xs"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                <span>إلغاء الحظر</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =================================================================== */}
         {/* TAB 3: EVENTS MANAGEMENT - DESKTOP 3-COL GRID                       */}
         {/* =================================================================== */}
         {activeTab === 'events' && (
@@ -1133,7 +1467,7 @@ export default function AdminDashboardPage() {
                   الفعاليات والأنشطة المدرسية ({events.length})
                 </h2>
                 <p className="text-sm text-[#6E6B63] mt-1">
-                  إضافة وإدارة الفعاليات التي تظهر للطلاب في تبويب "الفعاليات".
+                  إضافة وإدارة الفعاليات التي تظهر للطلاب في تبويب &quot;الفعاليات&quot;.
                 </p>
               </div>
 
@@ -1591,6 +1925,112 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </main>
+
+      {/* ===================================================================== */}
+      {/* MODAL: BLOCK DEVICE WITH REASON                                      */}
+      {/* ===================================================================== */}
+      {isBlockModalOpen && targetDeviceForBlock && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
+          <div className="relative w-full max-w-lg bg-[#FAF7F0] border border-[#2B2A26]/10 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95">
+            <div className="flex items-start justify-between border-b border-[#2B2A26]/10 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E0654B]/15 text-[#E0654B]">
+                  <Ban className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-lg text-[#2B2A26]">حظر جهاز من النشر</h3>
+                  <p className="text-xs text-[#6E6B63]">سيتم تقييد صلاحية هذا الجهاز من إرسال مشاركات جديدة</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeBlockModal}
+                className="rounded-xl p-1.5 text-[#6E6B63] hover:bg-black/5 hover:text-[#2B2A26] transition"
+              >
+                <XCircle className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Target Device Summary */}
+            <div className="rounded-2xl border border-[#2B2A26]/10 bg-white/80 p-4 space-y-2 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-[#6E6B63]">اسم الطالب:</span>
+                <span className="font-bold text-[#2B2A26]">{targetDeviceForBlock.studentName || 'غير مسجل'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-[#6E6B63]">الفصل الدراسي:</span>
+                <span className="font-bold text-[#5B6B3A]">{targetDeviceForBlock.className || 'غير مسجل'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-[#6E6B63]">نوع وموديل الجهاز:</span>
+                <span className="font-mono text-[#2B2A26]">{targetDeviceForBlock.userAgent || 'جهاز غير معروف'}</span>
+              </div>
+            </div>
+
+            {/* Reason Textarea */}
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <label className="text-xs font-bold text-[#2B2A26]">
+                  سبب الحظر (يظهر للطالب عند محاولة النشر)
+                </label>
+                <span
+                  className={`text-[11px] font-mono ${
+                    blockReasonInput.length >= 140 ? 'text-[#E0654B] font-bold' : 'text-[#6E6B63]'
+                  }`}
+                >
+                  {blockReasonInput.length} / 150 حرف
+                </span>
+              </div>
+              <textarea
+                rows={3}
+                maxLength={150}
+                value={blockReasonInput}
+                onChange={(e) => setBlockReasonInput(e.target.value.slice(0, 150))}
+                placeholder="اكتب سبب الحظر هنا (اختياري - سيظهر للطالب في شاشة التقييد)..."
+                className="w-full rounded-2xl border border-[#2B2A26]/15 bg-white p-3.5 text-sm text-[#2B2A26] placeholder-[#6E6B63]/60 focus:border-[#E0654B] focus:outline-hidden resize-none leading-relaxed"
+              />
+              <p className="text-[11px] text-[#6E6B63]">
+                الحد الأقصى 150 حرفاً. في حال الحظر بدون سبب، ستظهر رسالة الضوابط المدرسية الافتراضية.
+              </p>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex flex-col sm:flex-row-reverse gap-2.5 pt-2 border-t border-[#2B2A26]/10">
+              <button
+                type="button"
+                disabled={blockSubmitting || blockReasonInput.trim().length === 0}
+                onClick={() => handleConfirmBlockDevice(true)}
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#E0654B] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#C9533B] transition disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {blockSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Ban className="h-4 w-4" />
+                )}
+                <span>حظر مع ذكر السبب</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={blockSubmitting}
+                onClick={() => handleConfirmBlockDevice(false)}
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E0654B]/30 bg-white px-4 py-2.5 text-sm font-bold text-[#E0654B] hover:bg-[#FCECE6] transition disabled:opacity-40"
+              >
+                <span>حظر فقط (بدون سبب)</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={blockSubmitting}
+                onClick={closeBlockModal}
+                className="min-h-[44px] rounded-2xl px-4 py-2.5 text-sm font-bold text-[#6E6B63] hover:bg-black/5 hover:text-[#2B2A26] transition"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* MODAL: CREATE EVENT                                                   */}

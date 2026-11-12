@@ -14,6 +14,8 @@ export interface Device {
   class_id: string | null;
   display_name: string | null;
   can_post: boolean;
+  block_reason?: string | null;
+  blocked_at?: string | null;
   user_agent: string | null;
   ip_hash: string | null;
   created_at: string;
@@ -75,10 +77,27 @@ export interface DeviceSession {
   hasBoundClass: boolean;
   displayName: string | null;
   canPost: boolean;
+  blockReason?: string | null;
   // Admin-only fields
   classId?: string | null;
   classCode?: string | null;
   className?: string | null;
+}
+
+export interface BlockedDeviceInfo {
+  id: string;
+  short_id: string;
+  user_agent: string;
+  display_name: string | null;
+  class_id: string | null;
+  class_code: string | null;
+  class_name: string | null;
+  can_post: boolean;
+  block_reason: string | null;
+  blocked_at: string | null;
+  created_at: string;
+  last_seen: string;
+  post_count?: number;
 }
 
 export interface CreatePostRequest {

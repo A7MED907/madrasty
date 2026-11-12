@@ -1,5 +1,14 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { SchoolClass, Device, Post, PostCategory, PostStatus, SchoolEvent, SchoolNews } from '@/types/database';
+import {
+  SchoolClass,
+  Device,
+  Post,
+  PostCategory,
+  PostStatus,
+  SchoolEvent,
+  SchoolNews,
+  BlockedDeviceInfo,
+} from '@/types/database';
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -372,7 +381,27 @@ export async function fetchDeviceById(id: string): Promise<Device | null> {
       .select('*')
       .eq('id', id)
       .maybeSingle();
-    if (!error && data) return data as Device;
+    if (!error && data) {
+      const dev = data as Device;
+      // If device is blocked and block_reason wasn't in the direct column, check settings table fallback
+      if (dev.can_post === false && !dev.block_reason) {
+        try {
+          const { data: setRow } = await supabase
+            .from('settings')
+            .select('value')
+            .eq('key', 'blocked_device_reasons')
+            .maybeSingle();
+          const reasonsMap = (setRow?.value || {}) as Record<string, { reason?: string; blocked_at?: string }>;
+          if (reasonsMap[id]) {
+            dev.block_reason = reasonsMap[id].reason || null;
+            dev.blocked_at = reasonsMap[id].blocked_at || null;
+          }
+        } catch {
+          // ignore fallback read error
+        }
+      }
+      return dev;
+    }
   }
   return mockStore.devices.get(id) || null;
 }
@@ -956,8 +985,13 @@ export async function deletePostFromDb(postId: string): Promise<boolean> {
   return false;
 }
 
-export async function toggleDeviceBlockInDb(deviceId: string): Promise<{ can_post: boolean } | null> {
+export async function toggleDeviceBlockInDb(
+  deviceId: string,
+  options?: { canPost?: boolean; reason?: string | null }
+): Promise<{ can_post: boolean; block_reason: string | null } | null> {
   const supabase = getSupabase();
+  const now = new Date().toISOString();
+
   if (supabase) {
     const { data: currentDevice } = await supabase
       .from('devices')
@@ -967,22 +1001,179 @@ export async function toggleDeviceBlockInDb(deviceId: string): Promise<{ can_pos
 
     if (!currentDevice) return null;
 
-    const nextState = !currentDevice.can_post;
+    const nextState = options?.canPost !== undefined ? options.canPost : !currentDevice.can_post;
+    const trimmedReason = options?.reason ? options.reason.trim().slice(0, 150) : null;
+
+    // 1. Update devices table (try with block_reason and blocked_at)
+    const updatePayload: Record<string, unknown> = {
+      can_post: nextState,
+    };
+    if (nextState === false) {
+      updatePayload.block_reason = trimmedReason;
+      updatePayload.blocked_at = now;
+    } else {
+      updatePayload.block_reason = null;
+      updatePayload.blocked_at = null;
+    }
+
     const { error } = await supabase
       .from('devices')
-      .update({ can_post: nextState })
+      .update(updatePayload)
       .eq('id', deviceId);
 
-    if (!error) return { can_post: nextState };
-    return null;
+    // If direct column update fails (e.g. schema cache), update can_post directly
+    if (error) {
+      await supabase
+        .from('devices')
+        .update({ can_post: nextState })
+        .eq('id', deviceId);
+    }
+
+    // 2. Persist in settings table (key: blocked_device_reasons) for 100% resilient storage
+    try {
+      const { data: setRow } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'blocked_device_reasons')
+        .maybeSingle();
+
+      const reasonsMap = ((setRow?.value || {}) as Record<string, { reason: string | null; blocked_at: string | null }>);
+
+      if (nextState === false) {
+        reasonsMap[deviceId] = {
+          reason: trimmedReason,
+          blocked_at: now,
+        };
+      } else {
+        delete reasonsMap[deviceId];
+      }
+
+      await supabase.from('settings').upsert({
+        key: 'blocked_device_reasons',
+        value: reasonsMap,
+        updated_at: now,
+      });
+    } catch (e) {
+      console.warn('Failed to sync blocked_device_reasons in settings:', e);
+    }
+
+    return {
+      can_post: nextState,
+      block_reason: nextState === false ? trimmedReason : null,
+    };
   }
 
+  // Fallback to Mock Store
   const dev = mockStore.devices.get(deviceId);
   if (dev) {
-    dev.can_post = !dev.can_post;
-    return { can_post: dev.can_post };
+    const nextState = options?.canPost !== undefined ? options.canPost : !dev.can_post;
+    const trimmedReason = options?.reason ? options.reason.trim().slice(0, 150) : null;
+    dev.can_post = nextState;
+    dev.block_reason = nextState === false ? trimmedReason : null;
+    dev.blocked_at = nextState === false ? now : null;
+    return { can_post: dev.can_post, block_reason: dev.block_reason };
   }
   return null;
+}
+
+export async function fetchBlockedDevices(): Promise<BlockedDeviceInfo[]> {
+  const supabase = getSupabase();
+  if (supabase) {
+    const { data: devices, error } = await supabase
+      .from('devices')
+      .select('*, classes(id, code, name)')
+      .eq('can_post', false)
+      .order('last_seen', { ascending: false });
+
+    if (error || !devices) return [];
+
+    // Load blocked reasons map from settings
+    let reasonsMap: Record<string, { reason?: string; blocked_at?: string }> = {};
+    try {
+      const { data: setRow } = await supabase
+        .from('settings')
+        .select('value')
+        .eq('key', 'blocked_device_reasons')
+        .maybeSingle();
+      if (setRow?.value) {
+        reasonsMap = setRow.value as Record<string, { reason?: string; blocked_at?: string }>;
+      }
+    } catch {
+      // ignore
+    }
+
+    // Load post counts per device
+    const { data: postsData } = await supabase
+      .from('posts')
+      .select('device_id');
+
+    const postCounts: Record<string, number> = {};
+    if (postsData) {
+      for (const p of postsData) {
+        if (p.device_id) {
+          postCounts[p.device_id] = (postCounts[p.device_id] || 0) + 1;
+        }
+      }
+    }
+
+    interface DbDeviceWithClass {
+      id: string;
+      user_agent: string | null;
+      display_name: string | null;
+      class_id: string | null;
+      can_post: boolean;
+      block_reason?: string | null;
+      blocked_at?: string | null;
+      created_at: string;
+      last_seen: string;
+      classes?: { id?: string; code?: string; name?: string } | null;
+    }
+
+    return (devices as unknown as DbDeviceWithClass[]).map((d) => {
+      const fallbackMeta = reasonsMap[d.id] || {};
+      const cls = d.classes || {};
+      return {
+        id: d.id,
+        short_id: d.id.slice(0, 8),
+        user_agent: d.user_agent || 'جهاز غير معروف',
+        display_name: d.display_name || null,
+        class_id: d.class_id || null,
+        class_code: cls.code || null,
+        class_name: cls.name || null,
+        can_post: d.can_post,
+        block_reason: d.block_reason || fallbackMeta.reason || null,
+        blocked_at: d.blocked_at || fallbackMeta.blocked_at || d.last_seen || d.created_at,
+        created_at: d.created_at,
+        last_seen: d.last_seen,
+        post_count: postCounts[d.id] || 0,
+      };
+    });
+  }
+
+  // Fallback to Mock Store
+  const blocked: BlockedDeviceInfo[] = [];
+  for (const [id, dev] of mockStore.devices.entries()) {
+    if (dev.can_post === false) {
+      const cls = dev.class_id ? mockStore.classes.find((c) => c.id === dev.class_id) : null;
+      const postsCount = mockStore.posts.filter((p) => p.device_id === id).length;
+      blocked.push({
+        id: dev.id,
+        short_id: dev.id.slice(0, 8),
+        user_agent: dev.user_agent || 'جهاز تجريبي',
+        display_name: dev.display_name,
+        class_id: dev.class_id,
+        class_code: cls?.code || null,
+        class_name: cls?.name || null,
+        can_post: dev.can_post,
+        block_reason: dev.block_reason || null,
+        blocked_at: dev.blocked_at || dev.last_seen,
+        created_at: dev.created_at,
+        last_seen: dev.last_seen,
+        post_count: postsCount,
+      });
+    }
+  }
+  return blocked;
 }
 
 export async function createEventInDb(params: {
