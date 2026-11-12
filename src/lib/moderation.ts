@@ -10,70 +10,14 @@ interface ModerationResult {
 }
 
 // -----------------------------------------------------------------------------
-// 1. Local Bad-Words & Slurs Filter (First Fast & Strict Layer)
+// 1. Non-Negotiable Severe Red Lines Filter (Immediate Strict Guard)
+// Only severe sexual slurs, explicit obscenities, and mother curses that can never
+// be used for anything acceptable. Handles symbols/underscores (e.g. bi_tch, ك_س_م).
+// All other words/complaints are forwarded directly to the Contextual AI.
 // -----------------------------------------------------------------------------
 
-const BAD_WORDS_ROOTS = [
-  // Animals used as insults
-  'كلب',
-  'كلبه',
-  'كلاب',
-  'حيوان',
-  'حيوانه',
-  'حيوانات',
-  'حمار',
-  'حماره',
-  'حمير',
-  'بغل',
-  'بغله',
-  'ثور',
-  'تيس',
-  'خنزير',
-  'قرد',
-
-  // Stupidity and intellectual slurs
-  'غبي',
-  'غبيه',
-  'اغبياء',
-  'اهبل',
-  'هبله',
-  'هبل',
-  'عبيط',
-  'عبيطه',
-  'عبطاء',
-  'متخلف',
-  'متخلفه',
-  'متخلفين',
-  'مختل',
-  'مجنون',
-  'معتوه',
-  'مغفل',
-
-  // Moral & behavioral insults
-  'حقير',
-  'حقيره',
-  'حقراء',
-  'سافل',
-  'سافله',
-  'سفله',
-  'واطي',
-  'واطيه',
-  'قذر',
-  'قذره',
-  'اقذار',
-  'وسخ',
-  'وسخه',
-  'اوساخ',
-  'نجس',
-  'نجسه',
-  'منحط',
-  'منحطه',
-  'زفت',
-  'سرسجي',
-  'صايع',
-  'بلطجي',
-
-  // Severe curses & insults
+const SEVERE_RED_LINES = [
+  // Severe Arabic curses, sexual slurs & mother insults
   'ابن الكلب',
   'ابن كلب',
   'ابن الوسخه',
@@ -112,16 +56,7 @@ const BAD_WORDS_ROOTS = [
   'دعاره',
   'دعار',
 
-  // Franco-Arabic common roots
-  'kalb',
-  'kelb',
-  '7ayawan',
-  'hayawan',
-  '7mar',
-  'hmar',
-  'ghabi',
-  'wes5a',
-  'wesxa',
+  // Severe Franco & English curses
   'kossom',
   'kosom',
   'sharmouta',
@@ -135,6 +70,10 @@ const BAD_WORDS_ROOTS = [
   'khawel',
   'ebn el kalb',
   'ebn el wes5a',
+  'bitch',
+  'fuck',
+  'slut',
+  'whore',
 ];
 
 /**
@@ -155,28 +94,44 @@ function normalizeArabicText(text: string): string {
   // Normalize Yaa variants
   cleaned = cleaned.replace(/ى/g, 'ي');
 
-  // Replace duplicate repeated letters (e.g. كللللب -> كلب)
+  // Replace duplicate repeated letters (e.g. كووووس -> كوس)
   cleaned = cleaned.replace(/(.)\1{2,}/g, '$1');
 
-  // Remove symbols, underscores, and extra spaces
-  cleaned = cleaned.replace(/[_\-*#@!$%^&()[\]{}|:;<>?,./\\~`+=]/g, ' ');
-
-  return cleaned.trim();
+  return cleaned;
 }
 
 /**
- * Runs quick local bad-words detection
+ * Scans exclusively for severe red-line obscenities and curses.
+ * Checks both regular spaced text and collapsed text (to catch bi_tch, ك_س_م, etc.).
  */
-export function checkLocalBadWords(text: string): ModerationResult | null {
+export function checkSevereCurses(text: string): ModerationResult | null {
   const normalized = normalizeArabicText(text);
 
-  for (const word of BAD_WORDS_ROOTS) {
-    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Spaced version (words separated by spaces)
+  const spaced = normalized.replace(/[_\-*#@!$%^&()[\]{}|:;<>?,./\\~`+=]/g, ' ').trim();
+
+  // Collapsed version without spaces or symbols (catches bi_tch, ك_س_م_ك, etc.)
+  const collapsed = normalized.replace(/[\s_\-*#@!$%^&()[\]{}|:;<>?,./\\~`+=]/g, '');
+
+  for (const word of SEVERE_RED_LINES) {
+    const normWord = normalizeArabicText(word);
+
+    // 1. Check with word boundary regex on spaced text
+    const escaped = normWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(^|\\s|[.,!?;])(يا|ال|وال|فال|بال|كال)?${escaped}(\\s|[.,!?;]|$)`, 'i');
-    if (regex.test(normalized)) {
+    if (regex.test(spaced)) {
       return {
         safe: false,
-        reason: 'تم رصد ألفاظ غير لائقة ومخالفة لقواعد الاحترام المتبادل في المجتمع المدرسي.',
+        reason: 'تم رصد ألفاظ نابية وخادشة للحياء وغير لائقة بالبيئة المدرسية.',
+      };
+    }
+
+    // 2. Check collapsed version (for words >= 3 chars to prevent false positives)
+    const collapsedWord = normWord.replace(/\s+/g, '');
+    if (collapsedWord.length >= 3 && collapsed.includes(collapsedWord)) {
+      return {
+        safe: false,
+        reason: 'تم رصد ألفاظ نابية وخادشة للحياء وغير لائقة بالبيئة المدرسية.',
       };
     }
   }
@@ -192,6 +147,13 @@ export function checkLocalBadWords(text: string): ModerationResult | null {
 const EMBEDDED_GEMINI_KEY = 'AQ.Ab8RN6I_gSbdXMC2AAXGz5RE8q57LJKHOj4m6kGgnD2czOsuaA';
 
 export async function moderateContentWithGemini(text: string): Promise<ModerationResult> {
+  // Step 1: Immediate strict scan for severe red-line curses (including obfuscation like bi_tch or ك_س_م)
+  const severeCheck = checkSevereCurses(text);
+  if (severeCheck && !severeCheck.safe) {
+    return severeCheck;
+  }
+
+  // Step 2: Contextual AI deep review for all other language, venting, complaints, or reports
   const apiKey =
     process.env.AI_API_KEY ||
     process.env.GEMINI_API_KEY ||
