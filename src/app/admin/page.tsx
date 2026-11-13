@@ -39,6 +39,11 @@ import {
   FileDown,
   Crown,
   Heart,
+  Menu,
+  X,
+  ChevronRight,
+  ChevronLeft,
+  ArrowRight,
 } from 'lucide-react';
 import { Post, SchoolClass, SchoolEvent, SchoolNews, BlockedDeviceInfo, PostCategory, PostStatus } from '@/types/database';
 
@@ -153,6 +158,43 @@ export default function AdminDashboardPage() {
 
   // Selected post for List + Detail view
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+
+  // Sidebar responsive & collapse states
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileDetailView, setMobileDetailView] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('madrasty_admin_sidebar_collapsed');
+      if (saved !== null) {
+        setSidebarCollapsed(saved === 'true');
+      }
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('madrasty_admin_sidebar_collapsed', String(next));
+      }
+      return next;
+    });
+  }, []);
+
+  const switchTab = useCallback((tab: typeof activeTab) => {
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
+    setMobileDetailView(false);
+  }, []);
+
+  const handleNavClick = useCallback((tab: typeof activeTab) => {
+    switchTab(tab);
+    if (tab === 'posts') {
+      setPostStatusFilter('all');
+    }
+  }, [switchTab]);
 
   // Filter & Search states for posts table
   const [postSearch, setPostSearch] = useState('');
@@ -598,6 +640,111 @@ export default function AdminDashboardPage() {
     };
   }, [posts]);
 
+  // Memoized navigation groups for Desktop & Mobile sidebars
+  const navGroups = useMemo(() => {
+    return [
+      {
+        id: 'main',
+        items: [
+          {
+            id: 'overview' as const,
+            label: 'نظرة عامة',
+            icon: SlidersHorizontal,
+            count: undefined,
+            isDanger: false,
+          },
+        ],
+      },
+      {
+        id: 'posts_group',
+        title: 'المشاركات',
+        items: [
+          {
+            id: 'posts' as const,
+            label: 'سجل المشاركات',
+            icon: FileText,
+            count: posts.length,
+            isDanger: false,
+          },
+          {
+            id: 'queue' as const,
+            label: 'طابور المراجعة',
+            icon: AlertTriangle,
+            count: pendingPosts.length,
+            isDanger: pendingPosts.length > 0,
+          },
+          {
+            id: 'blocked' as const,
+            label: 'الأجهزة المحظورة',
+            icon: Ban,
+            count: blockedDevices.length,
+            isDanger: false,
+          },
+        ],
+      },
+      {
+        id: 'content_group',
+        title: 'المحتوى',
+        items: [
+          {
+            id: 'events' as const,
+            label: 'الفعاليات',
+            icon: Calendar,
+            count: events.length,
+            isDanger: false,
+          },
+          {
+            id: 'news' as const,
+            label: 'الأخبار الإدارية',
+            icon: Newspaper,
+            count: newsList.length,
+            isDanger: false,
+          },
+          {
+            id: 'classes' as const,
+            label: 'الفصول وبوسترات QR',
+            icon: School,
+            count: classes.length,
+            isDanger: false,
+          },
+        ],
+      },
+      {
+        id: 'system_group',
+        title: 'النظام',
+        items: [
+          ...(adminUser?.role === 'owner'
+            ? [
+                {
+                  id: 'admins' as const,
+                  label: 'المشرفون',
+                  icon: Users,
+                  count: adminUsers.length,
+                  isDanger: false,
+                },
+              ]
+            : []),
+          {
+            id: 'settings' as const,
+            label: 'إعدادات المدرسة',
+            icon: Settings,
+            count: undefined,
+            isDanger: false,
+          },
+        ],
+      },
+    ];
+  }, [
+    posts.length,
+    pendingPosts.length,
+    blockedDevices.length,
+    events.length,
+    newsList.length,
+    classes.length,
+    adminUsers.length,
+    adminUser?.role,
+  ]);
+
   // Filtered posts for Table and List+Detail view
   const filteredPosts = useMemo(() => {
     return posts.filter((post) => {
@@ -757,214 +904,151 @@ export default function AdminDashboardPage() {
   // 2. LOGGED-IN ADMIN DASHBOARD
   // ---------------------------------------------------------------------------
   return (
-    <div className="flex flex-wrap min-h-screen bg-[#f5f0e6] text-[#26261f] font-sans antialiased" dir="rtl" lang="ar">
+    <div className="min-h-screen bg-[#f5f0e6] text-[#26261f] font-sans antialiased flex flex-col md:flex-row relative" dir="rtl" lang="ar">
       {/* Toast Feedback */}
       {actionMessage && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#e7e0d0] bg-white px-5 py-2.5 text-sm font-semibold text-[#44521f] flex items-center gap-2">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#e7e0d0] bg-white px-5 py-2.5 text-sm font-semibold text-[#44521f] flex items-center gap-2 shadow-lg">
           <CheckCircle2 className="h-4 w-4 text-[#56672f]" strokeWidth={1.8} />
           <span>{actionMessage}</span>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* SIDEBAR (Right in RTL, 248px width)                                   */}
+      {/* MOBILE TOP APP BAR (< md)                                             */}
       {/* ===================================================================== */}
-      <aside className="flex-[1_1_248px] p-5 py-5 bg-white border-inline-end border-[#e7e0d0] flex flex-col gap-0.5 max-w-full">
-        {/* 1) Brand Block */}
-        <div className="flex items-center gap-3 px-2 pt-1 pb-4">
-          <div className="w-10 h-10 rounded-xl bg-[#56672f] text-white flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" strokeWidth={1.8} />
-          </div>
-          <div>
-            <h2 className="text-base font-bold leading-[1.3] text-[#26261f]">لوحة إدارة مدرستي</h2>
-            <p className="text-xs text-[#7a7767]">
-              {adminUser?.username || 'admin'} · {adminUser?.role === 'owner' ? 'مالك النظام' : 'مشرف معتمد'}
-            </p>
+      <div className="md:hidden sticky top-0 z-30 w-full bg-white border-b border-[#e7e0d0] px-3.5 py-2.5 flex items-center justify-between shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="فتح القائمة الرئيسية"
+            className="w-9 h-9 rounded-xl bg-[#f5f0e6] text-[#26261f] flex items-center justify-center cursor-pointer border-0 active:scale-95 transition-transform"
+          >
+            <Menu className="w-5 h-5" strokeWidth={2} />
+          </button>
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-[#56672f] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck className="w-4 h-4" strokeWidth={1.8} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold leading-tight text-[#26261f]">لوحة مدرستي</h2>
+              <p className="text-[10px] text-[#7a7767] leading-none mt-0.5">
+                {adminUser?.username || 'admin'} · {adminUser?.role === 'owner' ? 'مالك النظام' : 'مشرف'}
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* 2) Navigation Items */}
-        <nav className="flex flex-col gap-0.5 mt-2">
-          {/* نظرة عامة */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('overview')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'overview'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <SlidersHorizontal className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>نظرة عامة</span>
-          </button>
-
-          {/* Group: المشاركات */}
-          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
-            المشاركات
-          </div>
-
-          {/* سجل المشاركات */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('posts');
-              setPostStatusFilter('all');
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'posts'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <FileText className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>سجل المشاركات</span>
-            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-              {posts.length}
-            </span>
-          </button>
-
-          {/* طابور المراجعة */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('queue')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'queue'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <AlertTriangle className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>طابور المراجعة</span>
-            <span
-              className={`ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full ${
-                pendingPosts.length > 0
-                  ? 'bg-[#c0392b] text-white font-bold'
-                  : 'text-[#7a7767] bg-[#f5f0e6]'
-              }`}
-            >
-              {pendingPosts.length}
-            </span>
-          </button>
-
-          {/* الأجهزة المحظورة */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('blocked')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'blocked'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <Ban className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>الأجهزة المحظورة</span>
-            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-              {blockedDevices.length}
-            </span>
-          </button>
-
-          {/* Group: المحتوى */}
-          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
-            المحتوى
-          </div>
-
-          {/* الفعاليات */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('events')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'events'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <Calendar className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>الفعاليات</span>
-            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-              {events.length}
-            </span>
-          </button>
-
-          {/* الأخبار الإدارية */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('news')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'news'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <Newspaper className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>الأخبار الإدارية</span>
-            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-              {newsList.length}
-            </span>
-          </button>
-
-          {/* الفصول وبوسترات QR */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('classes')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'classes'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
-          >
-            <School className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>الفصول وبوسترات QR</span>
-            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-              {classes.length}
-            </span>
-          </button>
-
-          {/* Group: النظام */}
-          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
-            النظام
-          </div>
-
-          {/* المشرفون (Owner only) */}
-          {adminUser?.role === 'owner' && (
+        <div className="flex items-center gap-1.5">
+          {pendingPosts.length > 0 && (
             <button
               type="button"
-              onClick={() => setActiveTab('admins')}
-              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-                activeTab === 'admins'
-                  ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                  : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-              }`}
+              onClick={() => handleNavClick('queue')}
+              className="h-8 px-2.5 rounded-full bg-[#c0392b] text-white text-xs font-bold flex items-center gap-1.5 animate-pulse cursor-pointer border-0"
+              title="طابور المراجعة"
             >
-              <Users className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-              <span>المشرفون</span>
-              <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
-                {adminUsers.length}
-              </span>
+              <AlertTriangle className="w-3.5 h-3.5" strokeWidth={2} />
+              <span>{pendingPosts.length}</span>
             </button>
           )}
-
-          {/* إعدادات المدرسة */}
           <button
             type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
-              activeTab === 'settings'
-                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
-                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
-            }`}
+            onClick={loadData}
+            disabled={loadingData}
+            aria-label="تحديث البيانات"
+            className="w-9 h-9 rounded-xl border border-[#e7e0d0] bg-white text-[#26261f] flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
           >
-            <Settings className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
-            <span>إعدادات المدرسة</span>
+            <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-[#56672f]' : ''}`} strokeWidth={1.8} />
           </button>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* MOBILE DRAWER BACKDROP & ASIDE (< md)                                  */}
+      {/* ===================================================================== */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 right-0 z-50 w-[290px] max-w-[85vw] bg-white shadow-2xl p-5 flex flex-col gap-1 overflow-y-auto md:hidden transition-transform duration-200 ease-in-out ${
+          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
+        }`}
+      >
+        {/* Drawer Brand + Close Button */}
+        <div className="flex items-center justify-between pb-4 border-b border-[#efe9db]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#56672f] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck className="w-5 h-5" strokeWidth={1.8} />
+            </div>
+            <div>
+              <h2 className="text-base font-bold leading-tight text-[#26261f]">لوحة إدارة مدرستي</h2>
+              <p className="text-xs text-[#7a7767] mt-0.5">
+                {adminUser?.username || 'admin'} · {adminUser?.role === 'owner' ? 'مالك النظام' : 'مشرف معتمد'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="إغلاق القائمة"
+            className="w-9 h-9 rounded-xl text-[#7a7767] hover:text-[#26261f] hover:bg-[#f5f0e6] flex items-center justify-center transition-colors cursor-pointer border-0"
+          >
+            <X className="w-5 h-5" strokeWidth={1.8} />
+          </button>
+        </div>
+
+        {/* Drawer Nav Items */}
+        <nav className="flex flex-col gap-0.5 mt-3 flex-1">
+          {navGroups.map((group) => (
+            <React.Fragment key={group.id}>
+              {group.title && (
+                <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
+                  {group.title}
+                </div>
+              )}
+              {group.items.map((item) => {
+                const isActive = activeTab === item.id;
+                const IconComponent = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none ${
+                      isActive
+                        ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                        : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+                    }`}
+                  >
+                    <IconComponent className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                    {item.count !== undefined && (
+                      <span
+                        className={`ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full ${
+                          item.isDanger
+                            ? 'bg-[#c0392b] text-white font-bold'
+                            : 'text-[#7a7767] bg-[#f5f0e6]'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </nav>
 
-        {/* 3) Footer */}
-        <div className="mt-auto pt-5 flex flex-col gap-1.5 border-t border-[#efe9db]">
-          {/* Status line */}
+        {/* Drawer Footer */}
+        <div className="mt-auto pt-4 flex flex-col gap-1.5 border-t border-[#efe9db]">
           <div className="flex items-center gap-2 px-3 py-1 text-xs text-[#44521f]">
             <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 settings.override === 'force_closed' ? 'bg-[#c0392b]' : 'bg-[#56672f]'
               }`}
             />
@@ -973,14 +1057,173 @@ export default function AdminDashboardPage() {
             </span>
           </div>
 
+          <Link
+            href="/"
+            target="_blank"
+            onClick={() => setMobileMenuOpen(false)}
+            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors"
+          >
+            <ExternalLink className="w-4 h-4 text-[#56672f] shrink-0" strokeWidth={1.8} />
+            <span>معاينة لوحة الطلاب</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              loadData();
+              setMobileMenuOpen(false);
+            }}
+            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+            <span>تحديث البيانات</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="h-9 px-3 bg-transparent border-0 text-[13px] text-[#c0392b] flex items-center gap-2.5 hover:bg-[#fbe9e6]/50 rounded-[10px] transition-colors cursor-pointer text-start"
+          >
+            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ===================================================================== */}
+      {/* DESKTOP SIDEBAR (Collapsible: Minimal Icons vs Extended Full)         */}
+      {/* ===================================================================== */}
+      <aside
+        className={`hidden md:flex flex-col bg-white border-inline-end border-[#e7e0d0] p-4 py-5 transition-all duration-200 ease-in-out shrink-0 select-none ${
+          sidebarCollapsed ? 'w-[74px]' : 'w-[252px]'
+        }`}
+      >
+        {/* 1) Brand Block + Collapse/Expand Toggle */}
+        <div className={`flex items-center pb-4 border-b border-[#efe9db] ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between px-1'}`}>
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="w-10 h-10 rounded-xl bg-[#56672f] text-white flex items-center justify-center shrink-0 shadow-xs">
+              <ShieldCheck className="w-5 h-5" strokeWidth={1.8} />
+            </div>
+            {!sidebarCollapsed && (
+              <div className="truncate">
+                <h2 className="text-base font-bold leading-[1.3] text-[#26261f] truncate">لوحة إدارة مدرستي</h2>
+                <p className="text-xs text-[#7a7767] truncate">
+                  {adminUser?.username || 'admin'} · {adminUser?.role === 'owner' ? 'مالك النظام' : 'مشرف معتمد'}
+                </p>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة (أيقونات فقط)'}
+            aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة'}
+            className="w-8 h-8 rounded-lg text-[#7a7767] hover:text-[#26261f] hover:bg-[#f5f0e6] flex items-center justify-center transition-colors cursor-pointer border-0 shrink-0"
+          >
+            {sidebarCollapsed ? (
+              <ChevronLeft className="w-5 h-5" strokeWidth={1.8} />
+            ) : (
+              <ChevronRight className="w-5 h-5" strokeWidth={1.8} />
+            )}
+          </button>
+        </div>
+
+        {/* 2) Navigation Items */}
+        <nav className="flex flex-col gap-0.5 mt-3 flex-1 overflow-y-auto overflow-x-hidden">
+          {navGroups.map((group) => (
+            <React.Fragment key={group.id}>
+              {group.title && (
+                sidebarCollapsed ? (
+                  <div className="w-8 mx-auto my-2 border-t border-[#efe9db]" />
+                ) : (
+                  <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
+                    {group.title}
+                  </div>
+                )
+              )}
+              {group.items.map((item) => {
+                const isActive = activeTab === item.id;
+                const IconComponent = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavClick(item.id)}
+                    title={sidebarCollapsed ? `${item.label}${item.count !== undefined ? ` (${item.count})` : ''}` : undefined}
+                    className={`relative w-full flex items-center gap-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+                      sidebarCollapsed ? 'justify-center h-10 px-0' : 'px-3 py-2.5'
+                    } ${
+                      isActive
+                        ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                        : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+                    }`}
+                  >
+                    <IconComponent className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+                    {!sidebarCollapsed && (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        {item.count !== undefined && (
+                          <span
+                            className={`ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full ${
+                              item.isDanger
+                                ? 'bg-[#c0392b] text-white font-bold'
+                                : 'text-[#7a7767] bg-[#f5f0e6]'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {sidebarCollapsed && item.isDanger && (
+                      <span className="absolute -top-1 -right-1 text-[10px] min-w-[18px] h-[18px] px-1 rounded-full bg-[#c0392b] text-white font-bold flex items-center justify-center animate-pulse">
+                        {item.count}
+                      </span>
+                    )}
+                    {sidebarCollapsed && !item.isDanger && item.count !== undefined && item.count > 0 && (
+                      <span className="absolute -top-1 -right-1 text-[9px] min-w-[14px] h-[14px] px-0.5 rounded-full text-[#7a7767] bg-[#f5f0e6] flex items-center justify-center border border-[#e7e0d0]">
+                        {item.count > 99 ? '99+' : item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </nav>
+
+        {/* 3) Desktop Footer */}
+        <div className="mt-auto pt-4 flex flex-col gap-1.5 border-t border-[#efe9db]">
+          {/* Status line */}
+          <div
+            className={`flex items-center gap-2 text-xs text-[#44521f] ${
+              sidebarCollapsed ? 'justify-center py-1' : 'px-3 py-1'
+            }`}
+            title={settings.override === 'force_closed' ? 'النشر مغلق مؤقتاً' : 'لوحة النشر نشطة'}
+          >
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                settings.override === 'force_closed' ? 'bg-[#c0392b]' : 'bg-[#56672f]'
+              }`}
+            />
+            {!sidebarCollapsed && (
+              <span className="truncate">
+                {settings.override === 'force_closed' ? 'النشر مغلق مؤقتاً' : 'لوحة النشر نشطة'}
+              </span>
+            )}
+          </div>
+
           {/* معاينة لوحة الطلاب */}
           <Link
             href="/"
             target="_blank"
-            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors focus:ring-2 focus:ring-[#56672f]"
+            title={sidebarCollapsed ? 'معاينة لوحة الطلاب' : undefined}
+            className={`h-9 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors focus:ring-2 focus:ring-[#56672f] ${
+              sidebarCollapsed ? 'justify-center px-0' : 'px-3'
+            }`}
           >
             <ExternalLink className="w-4 h-4 text-[#56672f] shrink-0" strokeWidth={1.8} />
-            <span>معاينة لوحة الطلاب</span>
+            {!sidebarCollapsed && <span>معاينة لوحة الطلاب</span>}
           </Link>
 
           {/* تحديث */}
@@ -988,33 +1231,104 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={loadData}
             disabled={loadingData}
-            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors cursor-pointer focus:ring-2 focus:ring-[#56672f]"
+            title={sidebarCollapsed ? 'تحديث البيانات' : undefined}
+            className={`h-9 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors cursor-pointer focus:ring-2 focus:ring-[#56672f] ${
+              sidebarCollapsed ? 'justify-center px-0' : 'px-3'
+            }`}
           >
-            <RefreshCw className={`w-4 h-4 shrink-0 ${loadingData ? 'animate-spin text-[#56672f]' : ''}`} strokeWidth={1.8} />
-            <span>تحديث</span>
+            <RefreshCw
+              className={`w-4 h-4 shrink-0 ${loadingData ? 'animate-spin text-[#56672f]' : ''}`}
+              strokeWidth={1.8}
+            />
+            {!sidebarCollapsed && <span>تحديث</span>}
           </button>
 
           {/* خروج */}
           <button
             type="button"
             onClick={handleLogout}
-            className="h-9 px-3 bg-transparent border-0 text-[13px] text-[#c0392b] flex items-center gap-2.5 hover:bg-[#fbe9e6]/50 rounded-[10px] transition-colors cursor-pointer text-start focus:ring-2 focus:ring-[#c0392b]"
+            title={sidebarCollapsed ? 'تسجيل الخروج' : undefined}
+            className={`h-9 bg-transparent border-0 text-[13px] text-[#c0392b] flex items-center gap-2.5 hover:bg-[#fbe9e6]/50 rounded-[10px] transition-colors cursor-pointer focus:ring-2 focus:ring-[#c0392b] ${
+              sidebarCollapsed ? 'justify-center px-0' : 'px-3 text-start'
+            }`}
           >
             <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-            <span>خروج</span>
+            {!sidebarCollapsed && <span>خروج</span>}
           </button>
         </div>
       </aside>
 
       {/* ===================================================================== */}
+      {/* MOBILE BOTTOM NAVIGATION BAR (< md)                                   */}
+      {/* ===================================================================== */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#e7e0d0] px-2 py-1.5 flex items-center justify-around shadow-lg">
+        {/* 1. Overview */}
+        <button
+          type="button"
+          onClick={() => handleNavClick('overview')}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl transition-colors cursor-pointer border-0 bg-transparent ${
+            activeTab === 'overview' ? 'text-[#56672f] font-bold' : 'text-[#7a7767]'
+          }`}
+        >
+          <SlidersHorizontal className="w-5 h-5" strokeWidth={activeTab === 'overview' ? 2.2 : 1.8} />
+          <span className="text-[11px]">نظرة عامة</span>
+        </button>
+
+        {/* 2. Posts */}
+        <button
+          type="button"
+          onClick={() => handleNavClick('posts')}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl transition-colors cursor-pointer border-0 bg-transparent relative ${
+            activeTab === 'posts' ? 'text-[#56672f] font-bold' : 'text-[#7a7767]'
+          }`}
+        >
+          <FileText className="w-5 h-5" strokeWidth={activeTab === 'posts' ? 2.2 : 1.8} />
+          <span className="text-[11px]">المشاركات</span>
+        </button>
+
+        {/* 3. Review Queue */}
+        <button
+          type="button"
+          onClick={() => handleNavClick('queue')}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl transition-colors cursor-pointer border-0 bg-transparent relative ${
+            activeTab === 'queue' ? 'text-[#56672f] font-bold' : 'text-[#7a7767]'
+          }`}
+        >
+          <div className="relative">
+            <AlertTriangle className="w-5 h-5" strokeWidth={activeTab === 'queue' ? 2.2 : 1.8} />
+            {pendingPosts.length > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#c0392b] text-white text-[10px] font-bold flex items-center justify-center">
+                {pendingPosts.length}
+              </span>
+            )}
+          </div>
+          <span className="text-[11px]">المراجعة</span>
+        </button>
+
+        {/* 4. More (Opens Drawer) */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-xl transition-colors cursor-pointer border-0 bg-transparent ${
+            ['blocked', 'events', 'news', 'classes', 'admins', 'settings'].includes(activeTab)
+              ? 'text-[#56672f] font-bold'
+              : 'text-[#7a7767]'
+          }`}
+        >
+          <Menu className="w-5 h-5" strokeWidth={1.8} />
+          <span className="text-[11px]">المزيد</span>
+        </button>
+      </nav>
+
+      {/* ===================================================================== */}
       {/* MAIN CONTENT AREA                                                     */}
       {/* ===================================================================== */}
-      <main className="flex-[999_1_560px] min-w-0 p-6 sm:p-7 flex flex-col gap-[18px]">
+      <main className="flex-1 min-w-0 p-4 sm:p-6 md:p-7 pb-24 md:pb-7 flex flex-col gap-[18px]">
         {/* Unified Page Header for Overview, Posts, Queue */}
         {(activeTab === 'overview' || activeTab === 'posts' || activeTab === 'queue') && (
-          <header className="flex flex-wrap items-end justify-between gap-3.5">
+          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
             <div>
-              <h1 className="text-2xl font-bold leading-[1.3] text-[#26261f]">
+              <h1 className="text-xl sm:text-2xl font-bold leading-[1.3] text-[#26261f]">
                 {activeTab === 'overview' && 'نظرة عامة'}
                 {activeTab === 'posts' && 'سجل المشاركات'}
                 {activeTab === 'queue' && 'طابور المراجعة'}
@@ -1027,7 +1341,7 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Header Search Input */}
-            <div className="h-11 bg-white border border-[#e7e0d0] rounded-xl px-3 flex-[0_1_340px] min-w-[220px] flex items-center gap-2">
+            <div className="h-11 bg-white border border-[#e7e0d0] rounded-xl px-3 w-full sm:w-auto sm:flex-[0_1_340px] min-w-[220px] flex items-center gap-2 shadow-xs">
               <Search className="w-[18px] h-[18px] text-[#7a7767] shrink-0" strokeWidth={1.8} />
               <input
                 type="text"
@@ -1058,22 +1372,22 @@ export default function AdminDashboardPage() {
         {activeTab === 'overview' && (
           <div className="flex flex-col gap-[18px]">
             {/* A) Numbers Strip */}
-            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden">
+            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden shadow-xs">
               {/* Cell 1: Total posts */}
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('posts');
+                  switchTab('posts');
                   setPostStatusFilter('all');
                   setPostCategoryFilter('all');
                 }}
-                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+                className="flex-[1_1_150px] sm:flex-[1_1_200px] bg-white p-4 sm:p-5 px-4 sm:px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-[13px] text-[#7a7767]">إجمالي المشاركات</span>
-                <span className="text-4xl font-bold leading-[1.1] text-[#26261f]">
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">إجمالي المشاركات</span>
+                <span className="text-3xl sm:text-4xl font-bold leading-[1.1] text-[#26261f]">
                   {posts.length}
                 </span>
-                <span className="text-xs text-[#9a9684]">
+                <span className="text-[11px] sm:text-xs text-[#9a9684]">
                   {publishedPosts.length} منشورة · {rejectedPosts.length} مرفوضة
                 </span>
               </button>
@@ -1081,18 +1395,18 @@ export default function AdminDashboardPage() {
               {/* Cell 2: Review queue */}
               <button
                 type="button"
-                onClick={() => setActiveTab('queue')}
-                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('queue')}
+                className="flex-[1_1_150px] sm:flex-[1_1_200px] bg-white p-4 sm:p-5 px-4 sm:px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-[13px] text-[#7a7767]">طابور المراجعة</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">طابور المراجعة</span>
                 <span
-                  className={`text-4xl font-bold leading-[1.1] ${
+                  className={`text-3xl sm:text-4xl font-bold leading-[1.1] ${
                     pendingPosts.length > 0 ? 'text-[#c0392b]' : 'text-[#26261f]'
                   }`}
                 >
                   {pendingPosts.length}
                 </span>
-                <span className="text-xs text-[#9a9684]">
+                <span className="text-[11px] sm:text-xs text-[#9a9684]">
                   {pendingPosts.length > 0 ? 'تحتاج قرارك' : 'لا شيء معلّق'}
                 </span>
               </button>
@@ -1100,31 +1414,31 @@ export default function AdminDashboardPage() {
               {/* Cell 3: Blocked devices */}
               <button
                 type="button"
-                onClick={() => setActiveTab('blocked')}
-                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('blocked')}
+                className="flex-[1_1_150px] sm:flex-[1_1_200px] bg-white p-4 sm:p-5 px-4 sm:px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-[13px] text-[#7a7767]">الأجهزة المحظورة</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">الأجهزة المحظورة</span>
                 <span
-                  className={`text-4xl font-bold leading-[1.1] ${
+                  className={`text-3xl sm:text-4xl font-bold leading-[1.1] ${
                     blockedDevices.length > 0 ? 'text-[#c0392b]' : 'text-[#26261f]'
                   }`}
                 >
                   {blockedDevices.length}
                 </span>
-                <span className="text-xs text-[#9a9684]">مقيدة من النشر</span>
+                <span className="text-[11px] sm:text-xs text-[#9a9684]">مقيدة من النشر</span>
               </button>
 
               {/* Cell 4: Classes & QR */}
               <button
                 type="button"
-                onClick={() => setActiveTab('classes')}
-                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('classes')}
+                className="flex-[1_1_150px] sm:flex-[1_1_200px] bg-white p-4 sm:p-5 px-4 sm:px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-[13px] text-[#7a7767]">الفصول وبوسترات QR</span>
-                <span className="text-4xl font-bold leading-[1.1] text-[#26261f]">
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">الفصول وبوسترات QR</span>
+                <span className="text-3xl sm:text-4xl font-bold leading-[1.1] text-[#26261f]">
                   {classes.length}
                 </span>
-                <span className="text-xs text-[#9a9684]">أكواد جاهزة للطباعة</span>
+                <span className="text-[11px] sm:text-xs text-[#9a9684]">أكواد جاهزة للطباعة</span>
               </button>
             </section>
 
@@ -1310,7 +1624,7 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveTab('posts');
+                        switchTab('posts');
                         setPostStatusFilter('published');
                         setPostCategoryFilter('all');
                       }}
@@ -1331,7 +1645,7 @@ export default function AdminDashboardPage() {
                     {/* قيد المراجعة */}
                     <button
                       type="button"
-                      onClick={() => setActiveTab('queue')}
+                      onClick={() => switchTab('queue')}
                       className="w-full text-start bg-transparent border-0 cursor-pointer group"
                     >
                       <div className="flex items-center justify-between text-[13px] mb-1">
@@ -1350,7 +1664,7 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveTab('posts');
+                        switchTab('posts');
                         setPostStatusFilter('rejected');
                         setPostCategoryFilter('all');
                       }}
@@ -1373,52 +1687,52 @@ export default function AdminDashboardPage() {
             </section>
 
             {/* C) Content Strip */}
-            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden">
+            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden shadow-xs">
               <button
                 type="button"
-                onClick={() => setActiveTab('events')}
-                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('events')}
+                className="flex-[1_1_140px] sm:flex-[1_1_180px] bg-white p-3.5 sm:p-4 px-4 sm:px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-sm font-semibold text-[#26261f]">الفعاليات</span>
-                <span className="text-[13px] text-[#7a7767]">{events.length}</span>
+                <span className="text-xs sm:text-sm font-semibold text-[#26261f]">الفعاليات</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">{events.length}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveTab('news')}
-                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('news')}
+                className="flex-[1_1_140px] sm:flex-[1_1_180px] bg-white p-3.5 sm:p-4 px-4 sm:px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-sm font-semibold text-[#26261f]">الأخبار الإدارية</span>
-                <span className="text-[13px] text-[#7a7767]">{newsList.length}</span>
+                <span className="text-xs sm:text-sm font-semibold text-[#26261f]">الأخبار الإدارية</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">{newsList.length}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveTab('classes')}
-                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('classes')}
+                className="flex-[1_1_140px] sm:flex-[1_1_180px] bg-white p-3.5 sm:p-4 px-4 sm:px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-sm font-semibold text-[#26261f]">الفصول وبوسترات QR</span>
-                <span className="text-[13px] text-[#7a7767]">{classes.length}</span>
+                <span className="text-xs sm:text-sm font-semibold text-[#26261f]">الفصول وبوسترات QR</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]">{classes.length}</span>
               </button>
 
               {adminUser?.role === 'owner' && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('admins')}
-                  className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                  onClick={() => switchTab('admins')}
+                  className="flex-[1_1_140px] sm:flex-[1_1_180px] bg-white p-3.5 sm:p-4 px-4 sm:px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
                 >
-                  <span className="text-sm font-semibold text-[#26261f]">المشرفون</span>
-                  <span className="text-[13px] text-[#7a7767]">{adminUsers.length}</span>
+                  <span className="text-xs sm:text-sm font-semibold text-[#26261f]">المشرفون</span>
+                  <span className="text-xs sm:text-[13px] text-[#7a7767]">{adminUsers.length}</span>
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
-                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                onClick={() => switchTab('settings')}
+                className="flex-[1_1_140px] sm:flex-[1_1_180px] bg-white p-3.5 sm:p-4 px-4 sm:px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
               >
-                <span className="text-sm font-semibold text-[#26261f]">إعدادات المدرسة</span>
-                <span className="text-[13px] text-[#7a7767]"></span>
+                <span className="text-xs sm:text-sm font-semibold text-[#26261f]">إعدادات المدرسة</span>
+                <span className="text-xs sm:text-[13px] text-[#7a7767]"></span>
               </button>
             </section>
           </div>
@@ -1491,7 +1805,11 @@ export default function AdminDashboardPage() {
             {/* List + Detail Container */}
             <div className="flex flex-wrap gap-[18px] items-start">
               {/* LIST CARD */}
-              <div className="flex-[1.3_1_380px] bg-white border border-[#e7e0d0] rounded-2xl overflow-hidden">
+              <div
+                className={`flex-[1.3_1_380px] w-full bg-white border border-[#e7e0d0] rounded-2xl overflow-hidden shadow-xs ${
+                  mobileDetailView ? 'hidden md:block' : 'block'
+                }`}
+              >
                 {filteredPosts.length === 0 ? (
                   <div className="p-12 text-center text-sm text-[#7a7767]">
                     لا توجد مشاركات مطابقة للبحث أو التصفية
@@ -1504,7 +1822,10 @@ export default function AdminDashboardPage() {
                         <button
                           key={post.id}
                           type="button"
-                          onClick={() => setSelectedPostId(post.id)}
+                          onClick={() => {
+                            setSelectedPostId(post.id);
+                            setMobileDetailView(true);
+                          }}
                           className={`w-full text-start p-3.5 px-4.5 flex flex-col gap-1 transition-colors cursor-pointer border-0 outline-none border-inline-end-[3px] ${
                             isSelected
                               ? 'bg-[#f1f4e6] border-inline-end-[#56672f]'
@@ -1555,9 +1876,23 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* DETAIL CARD */}
-              <div className="flex-[1_1_320px] bg-white border border-[#e7e0d0] rounded-2xl p-[22px] flex flex-col gap-[18px] sticky top-5">
+              <div
+                className={`flex-[1_1_320px] w-full bg-white border border-[#e7e0d0] rounded-2xl p-4 sm:p-[22px] flex-col gap-[18px] md:sticky md:top-5 shadow-xs ${
+                  mobileDetailView ? 'flex' : 'hidden md:flex'
+                }`}
+              >
                 {selectedPost ? (
                   <>
+                    {/* On mobile: Return to list button */}
+                    <button
+                      type="button"
+                      onClick={() => setMobileDetailView(false)}
+                      className="md:hidden flex items-center gap-2 text-xs font-bold text-[#56672f] hover:text-[#44521f] pb-3 border-b border-[#efe9db] w-full text-start cursor-pointer border-0 bg-transparent"
+                    >
+                      <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                      <span>العودة إلى قائمة المشاركات ({filteredPosts.length})</span>
+                    </button>
+
                     {/* Top: Category + Status + Resolved pill + Date */}
                     <div className="flex items-center gap-2 flex-wrap">
                       <CategoryPill category={selectedPost.category} />
@@ -1765,132 +2100,224 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#2B2A26]/10 bg-[#F6F1E7]/60 text-xs font-display text-[#6E6B63]">
-                        <th className="py-4 px-5">الطالب والفصل</th>
-                        <th className="py-4 px-4">نوع الجهاز</th>
-                        <th className="py-4 px-5">سبب الحظر الإداري</th>
-                        <th className="py-4 px-4">تاريخ الحظر</th>
-                        <th className="py-4 px-3 text-center">المشاركات</th>
-                        <th className="py-4 px-5 text-left">الإجراءات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#2B2A26]/8 text-sm">
-                      {filteredBlockedDevices.map((device) => (
-                        <tr key={device.id} className="hover:bg-[#F6F1E7]/30 transition group">
-                          {/* Student & Class */}
-                          <td className="py-4 px-5">
-                            <div className="font-bold text-[#2B2A26]">
-                              {device.display_name || 'طالب غير محدد'}
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-1">
-                              {device.class_code ? (
-                                <span className="inline-block rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
-                                  فصل {device.class_code}
-                                </span>
-                              ) : (
-                                <span className="text-[11px] text-[#6E6B63]">غير مربوط بفصل</span>
-                              )}
-                              {device.class_name && (
-                                <span className="text-[11px] text-[#6E6B63] hidden sm:inline">
-                                  ({device.class_name})
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Device user agent & short id */}
-                          <td className="py-4 px-4">
-                            <div className="flex items-center gap-1.5 font-medium text-xs text-[#2B2A26]">
-                              <Smartphone className="h-3.5 w-3.5 text-[#6E6B63]" />
-                              <span>{device.user_agent}</span>
-                            </div>
-                            <span className="block text-[10px] text-[#6E6B63] font-mono mt-0.5">
-                              ID: {device.short_id}
-                            </span>
-                          </td>
-
-                          {/* Block Reason */}
-                          <td className="py-4 px-5 max-w-sm">
-                            {device.block_reason ? (
-                              <div className="rounded-xl border border-[#E0654B]/20 bg-[#FCECE6]/60 p-2.5 text-xs font-medium text-[#964028] leading-relaxed break-words">
-                                {device.block_reason}
-                              </div>
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="md:hidden flex flex-col gap-3">
+                  {filteredBlockedDevices.map((device) => (
+                    <div
+                      key={device.id}
+                      className="rounded-2xl border border-[#2B2A26]/10 bg-white p-4 paper-shadow flex flex-col gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-base text-[#2B2A26]">
+                            {device.display_name || 'طالب غير محدد'}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1">
+                            {device.class_code ? (
+                              <span className="rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
+                                فصل {device.class_code}
+                              </span>
                             ) : (
-                              <span className="text-xs text-[#6E6B63] italic">
-                                بدون سبب محدد (مخالفة عامة)
-                              </span>
+                              <span className="text-xs text-[#6E6B63]">غير مربوط بفصل</span>
                             )}
-                          </td>
+                            {device.class_name && (
+                              <span className="text-xs text-[#6E6B63]">({device.class_name})</span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-[#2B2A26]/5 px-2.5 py-1 text-xs font-bold text-[#2B2A26] shrink-0">
+                          {device.post_count || 0} مشاركات
+                        </span>
+                      </div>
 
-                          {/* Blocked Date */}
-                          <td className="py-4 px-4 text-xs text-[#6E6B63]">
-                            <div className="flex items-center gap-1">
-                              <Clock className="h-3.5 w-3.5" />
-                              <span>
-                                {device.blocked_at
-                                  ? new Date(device.blocked_at).toLocaleDateString('ar-EG', {
-                                      day: 'numeric',
-                                      month: 'short',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
-                                  : 'غير محدد'}
-                              </span>
-                            </div>
-                          </td>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6B63] bg-[#f5f0e6]/50 p-2.5 rounded-xl">
+                        <div className="flex items-center gap-1.5 font-medium text-[#2B2A26]">
+                          <Smartphone className="h-3.5 w-3.5 text-[#6E6B63]" />
+                          <span>{device.user_agent}</span>
+                        </div>
+                        <span className="font-mono text-[11px]">ID: {device.short_id}</span>
+                        <div className="flex items-center gap-1 ms-auto">
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>
+                            {device.blocked_at
+                              ? new Date(device.blocked_at).toLocaleDateString('ar-EG', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                })
+                              : 'غير محدد'}
+                          </span>
+                        </div>
+                      </div>
 
-                          {/* Post count */}
-                          <td className="py-4 px-3 text-center">
-                            <span className="inline-block rounded-full bg-[#2B2A26]/5 px-2.5 py-1 text-xs font-bold text-[#2B2A26]">
-                              {device.post_count || 0}
-                            </span>
-                          </td>
+                      {device.block_reason ? (
+                        <div className="rounded-xl border border-[#E0654B]/20 bg-[#FCECE6]/60 p-2.5 text-xs font-medium text-[#964028] leading-relaxed break-words">
+                          <span className="font-bold block mb-0.5">سبب الحظر:</span>
+                          {device.block_reason}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-[#6E6B63] italic">بدون سبب محدد (مخالفة عامة)</div>
+                      )}
 
-                          {/* Actions */}
-                          <td className="py-4 px-5 text-left">
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                onClick={() =>
-                                  openBlockModal({
-                                    id: device.id,
-                                    studentName: device.display_name,
-                                    className: device.class_code || device.class_name,
-                                    userAgent: device.user_agent,
-                                    existingReason: device.block_reason,
-                                  })
-                                }
-                                className="rounded-xl border border-[#2B2A26]/10 bg-white px-2.5 py-1.5 text-xs font-bold text-[#6E6B63] hover:text-[#2B2A26] hover:bg-[#F6F1E7] transition shadow-xs"
-                                title="تعديل سبب الحظر"
-                              >
-                                <Edit className="h-3.5 w-3.5" />
-                              </button>
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#2B2A26]/8">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openBlockModal({
+                              id: device.id,
+                              studentName: device.display_name,
+                              className: device.class_code || device.class_name,
+                              userAgent: device.user_agent,
+                              existingReason: device.block_reason,
+                            })
+                          }
+                          className="flex-1 h-9 flex items-center justify-center gap-1.5 rounded-xl border border-[#2B2A26]/10 bg-white text-xs font-bold text-[#6E6B63] hover:text-[#2B2A26] hover:bg-[#F6F1E7] transition cursor-pointer"
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                          <span>تعديل السبب</span>
+                        </button>
 
-                              <button
-                                onClick={() => handleUnblockDevice(device.id)}
-                                className="flex items-center gap-1.5 rounded-xl bg-[#5B6B3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4A582E] transition active:scale-95 shadow-xs"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>إلغاء الحظر</span>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                        <button
+                          type="button"
+                          onClick={() => handleUnblockDevice(device.id)}
+                          className="flex-1 h-9 flex items-center justify-center gap-1.5 rounded-xl bg-[#5B6B3A] text-xs font-bold text-white hover:bg-[#4A582E] transition active:scale-95 cursor-pointer"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>إلغاء الحظر</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
+
+                {/* Desktop Table (>= md) */}
+                <div className="hidden md:block overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-right border-collapse">
+                      <thead>
+                        <tr className="border-b border-[#2B2A26]/10 bg-[#F6F1E7]/60 text-xs font-display text-[#6E6B63]">
+                          <th className="py-4 px-5">الطالب والفصل</th>
+                          <th className="py-4 px-4">نوع الجهاز</th>
+                          <th className="py-4 px-5">سبب الحظر الإداري</th>
+                          <th className="py-4 px-4">تاريخ الحظر</th>
+                          <th className="py-4 px-3 text-center">المشاركات</th>
+                          <th className="py-4 px-5 text-left">الإجراءات</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#2B2A26]/8 text-sm">
+                        {filteredBlockedDevices.map((device) => (
+                          <tr key={device.id} className="hover:bg-[#F6F1E7]/30 transition group">
+                            {/* Student & Class */}
+                            <td className="py-4 px-5">
+                              <div className="font-bold text-[#2B2A26]">
+                                {device.display_name || 'طالب غير محدد'}
+                              </div>
+                              <div className="flex items-center gap-1.5 mt-1">
+                                {device.class_code ? (
+                                  <span className="inline-block rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
+                                    فصل {device.class_code}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] text-[#6E6B63]">غير مربوط بفصل</span>
+                                )}
+                                {device.class_name && (
+                                  <span className="text-[11px] text-[#6E6B63] hidden sm:inline">
+                                    ({device.class_name})
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Device user agent & short id */}
+                            <td className="py-4 px-4">
+                              <div className="flex items-center gap-1.5 font-medium text-xs text-[#2B2A26]">
+                                <Smartphone className="h-3.5 w-3.5 text-[#6E6B63]" />
+                                <span>{device.user_agent}</span>
+                              </div>
+                              <span className="block text-[10px] text-[#6E6B63] font-mono mt-0.5">
+                                ID: {device.short_id}
+                              </span>
+                            </td>
+
+                            {/* Block Reason */}
+                            <td className="py-4 px-5 max-w-sm">
+                              {device.block_reason ? (
+                                <div className="rounded-xl border border-[#E0654B]/20 bg-[#FCECE6]/60 p-2.5 text-xs font-medium text-[#964028] leading-relaxed break-words">
+                                  {device.block_reason}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-[#6E6B63] italic">
+                                  بدون سبب محدد (مخالفة عامة)
+                                </span>
+                              )}
+                            </td>
+
+                            {/* Blocked Date */}
+                            <td className="py-4 px-4 text-xs text-[#6E6B63]">
+                              <div className="flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5" />
+                                <span>
+                                  {device.blocked_at
+                                    ? new Date(device.blocked_at).toLocaleDateString('ar-EG', {
+                                        day: 'numeric',
+                                        month: 'short',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })
+                                    : 'غير محدد'}
+                                </span>
+                              </div>
+                            </td>
+
+                            {/* Post count */}
+                            <td className="py-4 px-3 text-center">
+                              <span className="inline-block rounded-full bg-[#2B2A26]/5 px-2.5 py-1 text-xs font-bold text-[#2B2A26]">
+                                {device.post_count || 0}
+                              </span>
+                            </td>
+
+                            {/* Actions */}
+                            <td className="py-4 px-5 text-left">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() =>
+                                    openBlockModal({
+                                      id: device.id,
+                                      studentName: device.display_name,
+                                      className: device.class_code || device.class_name,
+                                      userAgent: device.user_agent,
+                                      existingReason: device.block_reason,
+                                    })
+                                  }
+                                  className="rounded-xl border border-[#2B2A26]/10 bg-white px-2.5 py-1.5 text-xs font-bold text-[#6E6B63] hover:text-[#2B2A26] hover:bg-[#F6F1E7] transition shadow-xs"
+                                  title="تعديل سبب الحظر"
+                                >
+                                  <Edit className="h-3.5 w-3.5" />
+                                </button>
+
+                                <button
+                                  onClick={() => handleUnblockDevice(device.id)}
+                                  className="flex items-center gap-1.5 rounded-xl bg-[#5B6B3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4A582E] transition active:scale-95 shadow-xs"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>إلغاء الحظر</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}
 
 {activeTab === 'events' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#2B2A26]">
                   الفعاليات والأنشطة المدرسية ({events.length})
@@ -1985,7 +2412,7 @@ export default function AdminDashboardPage() {
 
 {activeTab === 'news' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#2B2A26]">
                   الأخبار والبيانات الإدارية الرسمية ({newsList.length})
@@ -2062,7 +2489,7 @@ export default function AdminDashboardPage() {
 
 {activeTab === 'classes' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#2B2A26]">
                   الفصول وبوسترات الـ QR المدرسية ({classes.length})
@@ -2129,7 +2556,7 @@ export default function AdminDashboardPage() {
 
 {activeTab === 'admins' && adminUser.role === 'owner' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#2B2A26]">
                   إدارة المشرفين والمسؤولين ({adminUsers.length})
@@ -2148,7 +2575,56 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            <div className="overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
+            {/* Mobile Admin Cards (< md) */}
+            <div className="md:hidden flex flex-col gap-3">
+              {adminUsers.map((a) => (
+                <div key={a.id} className="rounded-2xl border border-[#2B2A26]/10 bg-white p-4 paper-shadow flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5B6B3A]/10 text-[#5B6B3A]">
+                        <User className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <span className="font-bold text-sm text-[#2B2A26] font-mono block">
+                          {a.username}
+                        </span>
+                        <span className="text-[11px] text-[#6E6B63]">
+                          {new Date(a.created_at).toLocaleDateString('ar-SA')}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                        a.role === 'owner'
+                          ? 'bg-[#5B6B3A]/15 text-[#5B6B3A]'
+                          : 'bg-zinc-100 text-zinc-700'
+                      }`}
+                    >
+                      {a.role === 'owner' ? 'مالك النظام' : 'مشرف'}
+                    </span>
+                  </div>
+                  {!a.isProtected && a.role !== 'owner' && (
+                    <button
+                      onClick={async () => {
+                        if (!confirm(`هل أنت متأكد من حذف حساب المشرف ${a.username}؟`)) return;
+                        const res = await fetch(`/api/admin/admins/${a.id}`, { method: 'DELETE' });
+                        if (res.ok) {
+                          setAdminUsers((prev) => prev.filter((adm) => adm.id !== a.id));
+                          showFeedback('تم حذف حساب المشرف بنجاح');
+                        }
+                      }}
+                      className="mt-1 h-8 rounded-xl px-3 text-xs font-bold text-[#E0654B] bg-[#E0654B]/10 hover:bg-[#E0654B]/20 transition flex items-center justify-center gap-1.5 cursor-pointer border-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>حذف المشرف</span>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Admin Table (>= md) */}
+            <div className="hidden md:block overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
               <table className="w-full text-right border-collapse">
                 <thead>
                   <tr className="border-b border-[#2B2A26]/10 bg-[#F6F1E7]/60 text-xs font-display text-[#6E6B63]">
@@ -2317,7 +2793,7 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-[#2B2A26]/8 flex items-center justify-between">
+                <div className="pt-4 border-t border-[#2B2A26]/8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <span className="text-xs text-[#6E6B63]">
                     يتم تطبيق التعديلات فوراً على أجهزة جميع الطلاب.
                   </span>
@@ -2332,7 +2808,7 @@ export default function AdminDashboardPage() {
                         showFeedback('تم حفظ إعدادات المدرسة ومواعيد النشر بنجاح');
                       }
                     }}
-                    className="rounded-2xl bg-[#5B6B3A] px-8 py-3 font-display text-sm text-white shadow-md hover:bg-[#47542C] transition active:scale-95 cursor-pointer"
+                    className="w-full sm:w-auto rounded-2xl bg-[#5B6B3A] px-8 py-3 font-display text-sm text-white shadow-md hover:bg-[#47542C] transition active:scale-95 cursor-pointer text-center"
                   >
                     حفظ وتطبيق الإعدادات
                   </button>
