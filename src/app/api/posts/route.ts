@@ -227,6 +227,31 @@ export async function POST(request: NextRequest) {
     // AI & Local Moderation Check
     const moderation = await moderateContentWithGemini(body);
 
+    // If AI reached rate limit, timed out, or requires human review -> send to pending_review!
+    if (moderation.needsReview) {
+      const pendingPost = await createPostInDb({
+        deviceId,
+        classId: finalClassId,
+        authorName,
+        category: category as PostCategory,
+        body,
+        status: 'pending_review',
+      });
+
+      const res = NextResponse.json({
+        success: true,
+        pendingReview: true,
+        status: 'pending_review',
+        post: pendingPost,
+        message: 'تم إرسال مشاركتك لطابور مراجعة إدارة المدرسة لاعتمادها.',
+        token: newSignedToken || undefined,
+      });
+      if (newSignedToken) {
+        res.cookies.set(COOKIE_NAME, newSignedToken, DEVICE_COOKIE_OPTIONS);
+      }
+      return res;
+    }
+
     if (!moderation.safe) {
       // Default: REJECT the post immediately! No post is created, nothing is published to the board.
       const res = NextResponse.json(

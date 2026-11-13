@@ -4,9 +4,11 @@
  * 2. Real AI Deep Content Analysis (Supports Gemini, Groq, OpenAI, OpenRouter)
  */
 
-interface ModerationResult {
+export interface ModerationResult {
   safe: boolean;
   reason: string;
+  needsReview?: boolean;
+  flaggedBy?: 'static' | 'ai';
 }
 
 // -----------------------------------------------------------------------------
@@ -123,6 +125,7 @@ export function checkSevereCurses(text: string): ModerationResult | null {
       return {
         safe: false,
         reason: 'تم رصد ألفاظ نابية وخادشة للحياء وغير لائقة بالبيئة المدرسية.',
+        flaggedBy: 'static',
       };
     }
 
@@ -132,6 +135,7 @@ export function checkSevereCurses(text: string): ModerationResult | null {
       return {
         safe: false,
         reason: 'تم رصد ألفاظ نابية وخادشة للحياء وغير لائقة بالبيئة المدرسية.',
+        flaggedBy: 'static',
       };
     }
   }
@@ -268,18 +272,39 @@ Return a STRICT valid JSON object in this exact schema:
     }
 
     if (rawContent) {
-      const parsed: { safe: boolean; reason: string } = JSON.parse(rawContent);
-      return {
-        safe: Boolean(parsed.safe),
-        reason: parsed.reason || (parsed.safe ? 'سليم' : 'محتوى يحتاج مراجعة إدارية'),
-      };
+      try {
+        const parsed: { safe: boolean; reason: string } = JSON.parse(rawContent);
+        return {
+          safe: Boolean(parsed.safe),
+          reason: parsed.reason || (parsed.safe ? 'سليم' : 'محتوى مخالف لمعايير المجتمع المدرسي'),
+          flaggedBy: 'ai',
+        };
+      } catch (parseErr) {
+        console.warn('Failed to parse AI JSON response, routing to manual review:', parseErr);
+        return {
+          safe: false,
+          needsReview: true,
+          reason: 'تعذر التحقق الآلي الفوري - تم التحويل لمراجعة إدارة المدرسة.',
+          flaggedBy: 'ai',
+        };
+      }
     }
 
-    // Default to safe if AI response format was unexpected
-    return { safe: true, reason: 'سليم' };
+    // Default: if AI failed to return content, route to manual admin review
+    return {
+      safe: false,
+      needsReview: true,
+      reason: 'تعذر التحقق الآلي الفوري - تم التحويل لمراجعة إدارة المدرسة.',
+      flaggedBy: 'ai',
+    };
   } catch (err) {
-    console.warn('AI Moderation error or timeout:', err);
-    // On unexpected AI timeout, do not block the student
-    return { safe: true, reason: 'سليم' };
+    console.warn('AI Moderation error or timeout (routing to human review):', err);
+    // On unexpected AI timeout, network error, or rate limit, route to manual human review!
+    return {
+      safe: false,
+      needsReview: true,
+      reason: 'تعذر التحقق الآلي الفوري - تم التحويل لمراجعة إدارة المدرسة.',
+      flaggedBy: 'ai',
+    };
   }
 }
