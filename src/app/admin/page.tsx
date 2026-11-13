@@ -40,7 +40,7 @@ import {
   Crown,
   Heart,
 } from 'lucide-react';
-import { Post, SchoolClass, SchoolEvent, SchoolNews, BlockedDeviceInfo } from '@/types/database';
+import { Post, SchoolClass, SchoolEvent, SchoolNews, BlockedDeviceInfo, PostCategory, PostStatus } from '@/types/database';
 
 interface AdminPostItem extends Post {
   short_device_id?: string;
@@ -79,6 +79,61 @@ function format24hTimeOnly(dInput: string | Date): string {
   });
 }
 
+
+function CategoryPill({ category }: { category?: PostCategory | string }) {
+  if (category === 'suggestion') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e5ecd3] text-[#44521f]">
+        اقتراح
+      </span>
+    );
+  }
+  if (category === 'complaint') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fbe9e6] text-[#a8332a]">
+        شكوى
+      </span>
+    );
+  }
+  if (category === 'lost') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fbefc8] text-[#8a6a0a]">
+        مفقودات
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#efe9db] text-[#4a4a3e]">
+      عام
+    </span>
+  );
+}
+
+function StatusPill({ status }: { status?: PostStatus | string }) {
+  if (status === 'published') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e5ecd3] text-[#44521f]">
+        منشور
+      </span>
+    );
+  }
+  if (status === 'pending_review') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fbefc8] text-[#8a6a0a]">
+        قيد المراجعة
+      </span>
+    );
+  }
+  if (status === 'rejected') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#f0e6e4] text-[#8a3a30]">
+        مرفوض
+      </span>
+    );
+  }
+  return null;
+}
+
 export default function AdminDashboardPage() {
   // Auth state
   const [adminUser, setAdminUser] = useState<{ id: string; username: string; role: 'owner' | 'admin' } | null>(null);
@@ -93,8 +148,11 @@ export default function AdminDashboardPage() {
 
   // Dashboard active tab
   const [activeTab, setActiveTab] = useState<
-    'posts' | 'queue' | 'blocked' | 'events' | 'news' | 'classes' | 'admins' | 'settings'
-  >('posts');
+    'overview' | 'posts' | 'queue' | 'blocked' | 'events' | 'news' | 'classes' | 'admins' | 'settings'
+  >('overview');
+
+  // Selected post for List + Detail view
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
 
   // Filter & Search states for posts table
   const [postSearch, setPostSearch] = useState('');
@@ -518,23 +576,45 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Pending queue count
+  // Counts and filtered arrays
   const pendingPosts = useMemo(
     () => posts.filter((p) => p.status === 'pending_review'),
     [posts]
   );
+  const publishedPosts = useMemo(
+    () => posts.filter((p) => p.status === 'published'),
+    [posts]
+  );
+  const rejectedPosts = useMemo(
+    () => posts.filter((p) => p.status === 'rejected'),
+    [posts]
+  );
 
-  // Filtered posts for Table view
+  const categoryCounts = useMemo(() => {
+    return {
+      lost: posts.filter((p) => p.category === 'lost').length,
+      complaint: posts.filter((p) => p.category === 'complaint').length,
+      suggestion: posts.filter((p) => p.category === 'suggestion').length,
+    };
+  }, [posts]);
+
+  // Filtered posts for Table and List+Detail view
   const filteredPosts = useMemo(() => {
     return posts.filter((post) => {
-      // Search filter
+      // Queue tab filter
+      if (activeTab === 'queue' && post.status !== 'pending_review') {
+        return false;
+      }
+
+      // Search matches author, class, text/body, device name and device id
       if (postSearch.trim()) {
         const query = postSearch.trim().toLowerCase();
         const matchesAuthor = post.author_name?.toLowerCase().includes(query);
         const matchesBody = post.body?.toLowerCase().includes(query);
-        const matchesClass = post.class_code?.toLowerCase().includes(query);
-        const matchesDevice = post.short_device_id?.toLowerCase().includes(query);
-        if (!matchesAuthor && !matchesBody && !matchesClass && !matchesDevice) {
+        const matchesClass = (post.class_name || post.class_code || '').toLowerCase().includes(query);
+        const matchesDeviceName = (post.phone_model || '').toLowerCase().includes(query);
+        const matchesDeviceId = (post.short_device_id || post.device_id || '').toLowerCase().includes(query);
+        if (!matchesAuthor && !matchesBody && !matchesClass && !matchesDeviceName && !matchesDeviceId) {
           return false;
         }
       }
@@ -545,61 +625,65 @@ export default function AdminDashboardPage() {
       }
 
       // Status filter
-      if (postStatusFilter !== 'all' && post.status !== postStatusFilter) {
+      if (activeTab === 'posts' && postStatusFilter !== 'all' && post.status !== postStatusFilter) {
         return false;
       }
 
       return true;
     });
-  }, [posts, postSearch, postCategoryFilter, postStatusFilter]);
+  }, [posts, postSearch, postCategoryFilter, postStatusFilter, activeTab]);
+
+  const selectedPost = useMemo(() => {
+    if (selectedPostId) {
+      const found = filteredPosts.find((p) => p.id === selectedPostId);
+      if (found) return found;
+    }
+    return filteredPosts.length > 0 ? filteredPosts[0] : null;
+  }, [filteredPosts, selectedPostId]);
 
   if (checkingAuth) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-[#6E6B63] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-[#5B6B3A]" />
-        <span className="font-display text-xl text-[#2B2A26]">جارٍ فتح لوحة الإدارة المدرسية...</span>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#f5f0e6] text-[#7a7767] gap-3" dir="rtl" lang="ar">
+        <Loader2 className="h-9 w-9 animate-spin text-[#56672f]" strokeWidth={1.8} />
+        <span className="text-base font-semibold text-[#26261f]">جارٍ فتح لوحة الإدارة المدرسية...</span>
       </div>
     );
   }
 
   // ---------------------------------------------------------------------------
-  // 1. ADMIN LOGIN SCREEN (Desktop-First Centered Card)
+  // 1. ADMIN LOGIN SCREEN
   // ---------------------------------------------------------------------------
   if (!adminUser) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center p-4 sm:p-8 select-none">
-        <div className="relative w-full max-w-lg rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-8 sm:p-10 paper-shadow-lifted">
-          <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-            <Pushpin color="olive" />
-          </div>
-
+      <div className="flex min-h-screen w-full items-center justify-center p-4 sm:p-8 select-none bg-[#f5f0e6]" dir="rtl" lang="ar">
+        <div className="relative w-full max-w-lg rounded-2xl border border-[#e7e0d0] bg-white p-8 sm:p-10">
           <div className="text-center mb-8">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#5B6B3A] text-white shadow-md">
-              <ShieldCheck className="h-9 w-9" />
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-[#56672f] text-white">
+              <ShieldCheck className="h-8 w-8" strokeWidth={1.8} />
             </div>
-            <h1 className="font-display text-3xl text-[#2B2A26]">
+            <h1 className="text-2xl font-bold text-[#26261f]">
               لوحة إدارة {brand.name}
             </h1>
-            <p className="text-sm text-[#6E6B63] mt-1.5 font-medium">
+            <p className="text-sm text-[#7a7767] mt-1.5 font-medium">
               بوابة الدخول المخصصة لمديري ومشرفي اللوحة المدرسية
             </p>
           </div>
 
           {loginError && (
-            <div className="mb-6 rounded-2xl border border-[#E0654B]/30 bg-[#FCECE6] p-4 text-xs font-semibold text-[#964028] flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-[#E0654B]" />
+            <div className="mb-6 rounded-xl border border-[#f0c4be] bg-[#fbe9e6] p-3.5 text-xs font-semibold text-[#a8332a] flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-[#c0392b]" strokeWidth={1.8} />
               <span>{loginError}</span>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block font-display text-sm text-[#2B2A26] mb-1.5">
+              <label className="block text-sm font-semibold text-[#26261f] mb-1.5">
                 اسم المستخدم
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#6E6B63]">
-                  <User className="h-5 w-5" />
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#7a7767]">
+                  <User className="h-4 w-4" strokeWidth={1.8} />
                 </div>
                 <input
                   type="text"
@@ -607,18 +691,18 @@ export default function AdminDashboardPage() {
                   value={loginUsername}
                   onChange={(e) => setLoginUsername(e.target.value)}
                   placeholder="admin"
-                  className="w-full rounded-2xl border border-[#2B2A26]/15 bg-[#F6F1E7]/50 py-3 pr-11 pl-4 text-sm text-[#2B2A26] focus:border-[#5B6B3A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B6B3A]/20 transition"
+                  className="w-full rounded-[10px] border border-[#e7e0d0] bg-white py-2.5 pr-10 pl-3 text-sm text-[#26261f] focus:outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 transition"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-display text-sm text-[#2B2A26] mb-1.5">
+              <label className="block text-sm font-semibold text-[#26261f] mb-1.5">
                 كلمة المرور
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#6E6B63]">
-                  <Lock className="h-5 w-5" />
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-[#7a7767]">
+                  <Lock className="h-4 w-4" strokeWidth={1.8} />
                 </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -626,15 +710,15 @@ export default function AdminDashboardPage() {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-2xl border border-[#2B2A26]/15 bg-[#F6F1E7]/50 py-3 pr-11 pl-12 text-sm text-[#2B2A26] focus:border-[#5B6B3A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B6B3A]/20 transition"
+                  className="w-full rounded-[10px] border border-[#e7e0d0] bg-white py-2.5 pr-10 pl-11 text-sm text-[#26261f] focus:outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#6E6B63] hover:text-[#2B2A26] transition-colors focus:outline-none"
+                  className="absolute inset-y-0 left-0 flex items-center pl-3 text-[#7a7767] hover:text-[#26261f] transition-colors focus:outline-none"
                   aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.8} /> : <Eye className="h-4 w-4" strokeWidth={1.8} />}
                 </button>
               </div>
             </div>
@@ -642,11 +726,11 @@ export default function AdminDashboardPage() {
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#5B6B3A] py-3.5 text-base font-display text-white shadow-md hover:bg-[#47542C] transition active:scale-98 disabled:opacity-70"
+              className="w-full flex items-center justify-center gap-2 rounded-[10px] bg-[#56672f] py-3 text-sm font-semibold text-white hover:bg-[#44521f] transition cursor-pointer disabled:opacity-70 focus:outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2"
             >
               {loginLoading ? (
                 <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.8} />
                   <span>جارٍ التحقق...</span>
                 </>
               ) : (
@@ -655,12 +739,12 @@ export default function AdminDashboardPage() {
             </button>
           </form>
 
-          <div className="mt-8 text-center border-t border-[#2B2A26]/10 pt-5">
+          <div className="mt-6 text-center border-t border-[#efe9db] pt-4">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B6B3A] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#56672f] hover:underline"
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />
               <span>العودة للوحة الإعلانات المدرسية (شاشة الطلاب)</span>
             </Link>
           </div>
@@ -670,616 +754,964 @@ export default function AdminDashboardPage() {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. LOGGED-IN ADMIN DASHBOARD (DESKTOP FIRST)
+  // 2. LOGGED-IN ADMIN DASHBOARD
   // ---------------------------------------------------------------------------
   return (
-    <div className="min-h-screen w-full bg-[#F6F1E7] pb-24 text-[#2B2A26] select-text">
+    <div className="flex flex-wrap min-h-screen bg-[#f5f0e6] text-[#26261f] font-sans antialiased" dir="rtl" lang="ar">
       {/* Toast Feedback */}
       {actionMessage && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 rounded-2xl border border-[#5B6B3A]/40 bg-[#EFF6EC] px-6 py-3 text-sm font-bold text-[#446636] shadow-xl animate-in fade-in slide-in-from-top-4 duration-200 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-[#5B6B3A]" />
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 rounded-xl border border-[#e7e0d0] bg-white px-5 py-2.5 text-sm font-semibold text-[#44521f] flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-[#56672f]" strokeWidth={1.8} />
           <span>{actionMessage}</span>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* TOP DESKTOP HEADER BAR                                               */}
+      {/* SIDEBAR (Right in RTL, 248px width)                                   */}
       {/* ===================================================================== */}
-      <header className="sticky top-0 z-40 w-full border-b border-[#2B2A26]/10 bg-white/85 backdrop-blur-md shadow-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5">
-          {/* Right Brand info */}
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#5B6B3A] text-white shadow-sm">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-display text-xl text-[#2B2A26] tracking-wide">
-                  لوحة إدارة {brand.name}
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5B6B3A]/15 px-2.5 py-0.5 text-xs font-bold text-[#5B6B3A]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>{adminUser.role === 'owner' ? 'مالك النظام' : 'مشرف معتمد'}</span>
-                </span>
-                {settings.override === 'force_closed' ? (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#E0654B]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#E0654B]">
-                    <span className="h-2 w-2 rounded-full bg-[#E0654B]" />
-                    <span>النشر مغلق مؤقتاً</span>
-                  </span>
-                ) : (
-                  <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#EFF6EC] px-2.5 py-0.5 text-[11px] font-bold text-[#446636]">
-                    <span className="h-2 w-2 rounded-full bg-[#5B6B3A]" />
-                    <span>لوحة النشر نشطة</span>
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[#6E6B63]">
-                المسؤول الحالي: <strong className="text-[#2B2A26]">{adminUser.username}</strong>
-              </p>
-            </div>
+      <aside className="flex-[1_1_248px] p-5 py-5 bg-white border-inline-end border-[#e7e0d0] flex flex-col gap-0.5 max-w-full">
+        {/* 1) Brand Block */}
+        <div className="flex items-center gap-3 px-2 pt-1 pb-4">
+          <div className="w-10 h-10 rounded-xl bg-[#56672f] text-white flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" strokeWidth={1.8} />
           </div>
-
-          {/* Left Actions */}
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={loadData}
-              disabled={loadingData}
-              className="flex items-center gap-2 rounded-xl border border-[#2B2A26]/15 bg-white px-3.5 py-2 text-xs font-bold text-[#2B2A26] hover:bg-[#F6F1E7] transition active:scale-95 shadow-xs"
-              title="تحديث البيانات فوراً"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin text-[#5B6B3A]' : ''}`} />
-              <span className="hidden md:inline">تحديث</span>
-            </button>
-
-            <Link
-              href="/"
-              target="_blank"
-              className="flex items-center gap-2 rounded-xl border border-[#2B2A26]/15 bg-white px-3.5 py-2 text-xs font-bold text-[#2B2A26] hover:bg-[#F6F1E7] transition shadow-xs"
-              title="فتح لوحة الطلاب في نافذة جديدة"
-            >
-              <ExternalLink className="h-3.5 w-3.5 text-[#5B6B3A]" />
-              <span className="hidden md:inline">معاينة لوحة الطلاب</span>
-            </Link>
-
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 rounded-xl bg-[#E0654B]/15 px-3.5 py-2 text-xs font-bold text-[#E0654B] hover:bg-[#E0654B]/25 transition"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>خروج</span>
-            </button>
+          <div>
+            <h2 className="text-base font-bold leading-[1.3] text-[#26261f]">لوحة إدارة مدرستي</h2>
+            <p className="text-xs text-[#7a7767]">
+              {adminUser?.username || 'admin'} · {adminUser?.role === 'owner' ? 'مالك النظام' : 'مشرف معتمد'}
+            </p>
           </div>
         </div>
-      </header>
 
-      {/* ===================================================================== */}
-      {/* MAIN DESKTOP CONTAINER                                               */}
-      {/* ===================================================================== */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
-        {/* ------------------------------------------------------------------- */}
-        {/* DESKTOP KPI SUMMARY CARDS                                           */}
-        {/* ------------------------------------------------------------------- */}
-        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {/* Card 1: Total Posts */}
+        {/* 2) Navigation Items */}
+        <nav className="flex flex-col gap-0.5 mt-2">
+          {/* نظرة عامة */}
           <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'overview'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
+          >
+            <SlidersHorizontal className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>نظرة عامة</span>
+          </button>
+
+          {/* Group: المشاركات */}
+          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
+            المشاركات
+          </div>
+
+          {/* سجل المشاركات */}
+          <button
+            type="button"
             onClick={() => {
               setActiveTab('posts');
               setPostStatusFilter('all');
             }}
-            className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'posts'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
           >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">إجمالي المشاركات</span>
-              <FileText className="h-4 w-4 text-[#5B6B3A] group-hover:scale-110 transition" />
-            </div>
-            <div className="font-display text-3xl text-[#2B2A26]">{posts.length}</div>
-            <div className="mt-2 text-[11px] text-[#6E6B63] flex gap-2">
-              <span className="text-[#446636]">
-                {posts.filter((p) => p.status === 'published').length} منشور
-              </span>
-              <span>•</span>
-              <span className="text-[#964028]">
-                {posts.filter((p) => p.status === 'rejected').length} مرفوض
-              </span>
-            </div>
+            <FileText className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>سجل المشاركات</span>
+            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+              {posts.length}
+            </span>
           </button>
 
-          {/* Card 2: Pending Review (AI Moderation Queue) */}
+          {/* طابور المراجعة */}
           <button
+            type="button"
             onClick={() => setActiveTab('queue')}
-            className={`text-right rounded-3xl border p-5 paper-shadow transition group cursor-pointer ${
-              pendingPosts.length > 0
-                ? 'border-[#E0654B]/50 bg-[#FFFDF9] ring-2 ring-[#E0654B]/20'
-                : 'border-[#2B2A26]/10 bg-white/95'
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'queue'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
             }`}
           >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">طابور المراجعة</span>
-              <AlertTriangle
-                className={`h-4 w-4 ${
-                  pendingPosts.length > 0
-                    ? 'text-[#E0654B] animate-pulse'
-                    : 'text-[#6E6B63]'
-                }`}
-              />
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-3xl text-[#2B2A26]">
-                {pendingPosts.length}
-              </span>
-              {pendingPosts.length > 0 && (
-                <span className="text-[10px] font-bold text-[#E0654B] bg-[#E0654B]/15 px-2 py-0.5 rounded-full">
-                  يحتاج تدخلك
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-[11px] text-[#6E6B63]">
-              موقوف بفعل الذكاء الاصطناعي
-            </p>
+            <AlertTriangle className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>طابور المراجعة</span>
+            <span
+              className={`ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full ${
+                pendingPosts.length > 0
+                  ? 'bg-[#c0392b] text-white font-bold'
+                  : 'text-[#7a7767] bg-[#f5f0e6]'
+              }`}
+            >
+              {pendingPosts.length}
+            </span>
           </button>
 
-          {/* Card 3: Blocked Devices */}
+          {/* الأجهزة المحظورة */}
           <button
+            type="button"
             onClick={() => setActiveTab('blocked')}
-            className={`text-right rounded-3xl border p-5 paper-shadow transition group cursor-pointer ${
-              blockedDevices.length > 0
-                ? 'border-[#E0654B]/40 bg-[#FFFDF9]'
-                : 'border-[#2B2A26]/10 bg-white/95 hover:border-[#5B6B3A]/40'
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'blocked'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
             }`}
           >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">الأجهزة المحظورة</span>
-              <Ban className={`h-4 w-4 ${blockedDevices.length > 0 ? 'text-[#E0654B]' : 'text-[#6E6B63]'} group-hover:scale-110 transition`} />
-            </div>
-            <div className="font-display text-3xl text-[#2B2A26]">{blockedDevices.length}</div>
-            <p className="mt-2 text-[11px] text-[#6E6B63]">
-              {blockedDevices.length > 0 ? 'أجهزة مقيدة من النشر' : 'لا توجد أجهزة مقيدة'}
-            </p>
+            <Ban className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>الأجهزة المحظورة</span>
+            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+              {blockedDevices.length}
+            </span>
           </button>
 
-          {/* Card 4: Classes & Posters */}
-          <button
-            onClick={() => setActiveTab('classes')}
-            className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">الفصول والبوسترات</span>
-              <School className="h-4 w-4 text-[#5B6B3A] group-hover:scale-110 transition" />
-            </div>
-            <div className="font-display text-3xl text-[#2B2A26]">{classes.length}</div>
-            <p className="mt-2 text-[11px] text-[#5B6B3A] font-semibold">
-              أكواد QR جاهزة للطباعة
-            </p>
-          </button>
+          {/* Group: المحتوى */}
+          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
+            المحتوى
+          </div>
 
-          {/* Card 5: Events */}
+          {/* الفعاليات */}
           <button
+            type="button"
             onClick={() => setActiveTab('events')}
-            className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'events'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
           >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">الفعاليات المدرسية</span>
-              <Calendar className="h-4 w-4 text-[#5B6B3A] group-hover:scale-110 transition" />
-            </div>
-            <div className="font-display text-3xl text-[#2B2A26]">{events.length}</div>
-            <p className="mt-2 text-[11px] text-[#6E6B63]">أنشطة مجدولة للطلاب</p>
+            <Calendar className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>الفعاليات</span>
+            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+              {events.length}
+            </span>
           </button>
 
-          {/* Card 6: News */}
+          {/* الأخبار الإدارية */}
           <button
+            type="button"
             onClick={() => setActiveTab('news')}
-            className="text-right rounded-3xl border border-[#2B2A26]/10 bg-white/95 p-5 paper-shadow hover:border-[#5B6B3A]/40 transition group cursor-pointer"
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'news'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
           >
-            <div className="flex items-center justify-between text-[#6E6B63] mb-2">
-              <span className="text-xs font-bold">البيانات الرسمية</span>
-              <Newspaper className="h-4 w-4 text-[#5B6B3A] group-hover:scale-110 transition" />
-            </div>
-            <div className="font-display text-3xl text-[#2B2A26]">{newsList.length}</div>
-            <p className="mt-2 text-[11px] text-[#6E6B63]">أخبار الإدارة المعلنة</p>
+            <Newspaper className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>الأخبار الإدارية</span>
+            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+              {newsList.length}
+            </span>
           </button>
-        </section>
 
-        {/* ------------------------------------------------------------------- */}
-        {/* DESKTOP NAVIGATION TABS (Expansive Pills Bar)                        */}
-        {/* ------------------------------------------------------------------- */}
-        <nav className="flex w-full items-center gap-2 border-b border-[#2B2A26]/10 pb-2 overflow-x-auto no-scrollbar">
-          {[
-            { id: 'posts' as const, label: 'سجل المشاركات', icon: FileText, count: posts.length },
-            {
-              id: 'queue' as const,
-              label: 'طابور المراجعة (AI)',
-              icon: AlertTriangle,
-              count: pendingPosts.length,
-              alert: pendingPosts.length > 0,
-            },
-            {
-              id: 'blocked' as const,
-              label: 'الأجهزة المحظورة',
-              icon: Ban,
-              count: blockedDevices.length,
-              alert: false,
-            },
-            { id: 'events' as const, label: 'الفعاليات', icon: Calendar, count: events.length },
-            { id: 'news' as const, label: 'الأخبار الإدارية', icon: Newspaper, count: newsList.length },
-            { id: 'classes' as const, label: 'الفصول وبوسترات QR', icon: School, count: classes.length },
-            ...(adminUser.role === 'owner'
-              ? [{ id: 'admins' as const, label: 'المشرفون (المالك)', icon: Users, count: adminUsers.length }]
-              : []),
-            { id: 'settings' as const, label: 'إعدادات المدرسة', icon: Settings },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isSelected = activeTab === tab.id;
+          {/* الفصول وبوسترات QR */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('classes')}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'classes'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
+          >
+            <School className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>الفصول وبوسترات QR</span>
+            <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+              {classes.length}
+            </span>
+          </button>
 
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex shrink-0 items-center gap-2.5 rounded-2xl px-5 py-3 text-sm font-display tracking-wide transition-all ${
-                  isSelected
-                    ? 'bg-[#5B6B3A] text-white shadow-md'
-                    : 'border border-[#2B2A26]/10 bg-white/80 text-[#6E6B63] hover:border-[#5B6B3A]/30 hover:bg-white hover:text-[#2B2A26]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-                {tab.count !== undefined && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                      tab.alert
-                        ? 'bg-[#E0654B] text-white animate-pulse'
-                        : isSelected
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[#2B2A26]/8 text-[#6E6B63]'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {/* Group: النظام */}
+          <div className="text-[11px] font-bold text-[#9a9684] px-3 pt-3.5 pb-1.5 select-none">
+            النظام
+          </div>
+
+          {/* المشرفون (Owner only) */}
+          {adminUser?.role === 'owner' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('admins')}
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+                activeTab === 'admins'
+                  ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                  : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+              }`}
+            >
+              <Users className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+              <span>المشرفون</span>
+              <span className="ms-auto text-xs min-w-[20px] text-center px-1.5 py-px rounded-full text-[#7a7767] bg-[#f5f0e6]">
+                {adminUsers.length}
+              </span>
+            </button>
+          )}
+
+          {/* إعدادات المدرسة */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('settings')}
+            className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-sm text-start transition-colors cursor-pointer border-0 outline-none focus:ring-2 focus:ring-[#56672f] focus:ring-offset-2 ${
+              activeTab === 'settings'
+                ? 'bg-[#e8edd9] text-[#44521f] font-bold'
+                : 'bg-transparent text-[#4a4a3e] hover:bg-[#f5f0e6]/60'
+            }`}
+          >
+            <Settings className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+            <span>إعدادات المدرسة</span>
+          </button>
         </nav>
 
-        {/* =================================================================== */}
-        {/* TAB 1: ALL POSTS (DESKTOP DATA TABLE WITH LIVE FILTERS)             */}
-        {/* =================================================================== */}
-        {activeTab === 'posts' && (
-          <div className="space-y-5">
-            {/* Desktop Filters Bar */}
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 rounded-3xl border border-[#2B2A26]/10 bg-white/90 p-5 paper-shadow">
-              {/* Search input */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="pointer-events-none absolute inset-y-0 right-3.5 my-auto h-4 w-4 text-[#6E6B63]" />
-                <input
-                  type="text"
-                  value={postSearch}
-                  onChange={(e) => setPostSearch(e.target.value)}
-                  placeholder="بحث باسم الكاتب، الفصل، نص المنشور، أو معرّف الجهاز..."
-                  className="w-full rounded-2xl border border-[#2B2A26]/15 bg-[#F6F1E7]/40 py-2.5 pr-10 pl-4 text-sm text-[#2B2A26] placeholder-[#6E6B63] focus:border-[#5B6B3A] focus:bg-white focus:outline-none"
-                />
-              </div>
+        {/* 3) Footer */}
+        <div className="mt-auto pt-5 flex flex-col gap-1.5 border-t border-[#efe9db]">
+          {/* Status line */}
+          <div className="flex items-center gap-2 px-3 py-1 text-xs text-[#44521f]">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                settings.override === 'force_closed' ? 'bg-[#c0392b]' : 'bg-[#56672f]'
+              }`}
+            />
+            <span>
+              {settings.override === 'force_closed' ? 'النشر مغلق مؤقتاً' : 'لوحة النشر نشطة'}
+            </span>
+          </div>
 
-              {/* Filters */}
-              <div className="flex items-center gap-3 flex-wrap">
-                {/* Category Filter */}
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="font-bold text-[#6E6B63]">الفئة:</span>
-                  {[
-                    { id: 'all', label: 'الكل' },
-                    { id: 'lost', label: 'مفقودات' },
-                    { id: 'complaint', label: 'شكاوى' },
-                    { id: 'suggestion', label: 'مقترحات' },
-                  ].map((cat) => (
-                    <button
-                      key={cat.id}
-                      onClick={() => setPostCategoryFilter(cat.id)}
-                      className={`rounded-xl px-3 py-1.5 font-bold transition ${
-                        postCategoryFilter === cat.id
-                          ? 'bg-[#5B6B3A] text-white shadow-xs'
-                          : 'bg-[#F6F1E7]/70 text-[#6E6B63] hover:bg-[#F6F1E7]'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
+          {/* معاينة لوحة الطلاب */}
+          <Link
+            href="/"
+            target="_blank"
+            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors focus:ring-2 focus:ring-[#56672f]"
+          >
+            <ExternalLink className="w-4 h-4 text-[#56672f] shrink-0" strokeWidth={1.8} />
+            <span>معاينة لوحة الطلاب</span>
+          </Link>
 
-                <div className="hidden lg:block h-6 w-px bg-[#2B2A26]/10" />
+          {/* تحديث */}
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loadingData}
+            className="h-9 px-3 bg-white border border-[#e7e0d0] rounded-[10px] text-[13px] text-[#26261f] flex items-center gap-2.5 hover:bg-[#f5f0e6]/50 transition-colors cursor-pointer focus:ring-2 focus:ring-[#56672f]"
+          >
+            <RefreshCw className={`w-4 h-4 shrink-0 ${loadingData ? 'animate-spin text-[#56672f]' : ''}`} strokeWidth={1.8} />
+            <span>تحديث</span>
+          </button>
 
-                {/* Status Filter */}
-                <div className="flex items-center gap-1.5 text-xs">
-                  <span className="font-bold text-[#6E6B63]">الحالة:</span>
-                  {[
-                    { id: 'all', label: 'الكل' },
-                    { id: 'published', label: 'منشور' },
-                    { id: 'pending_review', label: 'قيد المراجعة' },
-                    { id: 'rejected', label: 'مرفوض' },
-                  ].map((st) => (
-                    <button
-                      key={st.id}
-                      onClick={() => setPostStatusFilter(st.id)}
-                      className={`rounded-xl px-3 py-1.5 font-bold transition ${
-                        postStatusFilter === st.id
-                          ? 'bg-[#2B2A26] text-white shadow-xs'
-                          : 'bg-[#F6F1E7]/70 text-[#6E6B63] hover:bg-[#F6F1E7]'
-                      }`}
-                    >
-                      {st.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {/* خروج */}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="h-9 px-3 bg-transparent border-0 text-[13px] text-[#c0392b] flex items-center gap-2.5 hover:bg-[#fbe9e6]/50 rounded-[10px] transition-colors cursor-pointer text-start focus:ring-2 focus:ring-[#c0392b]"
+          >
+            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+            <span>خروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ===================================================================== */}
+      {/* MAIN CONTENT AREA                                                     */}
+      {/* ===================================================================== */}
+      <main className="flex-[999_1_560px] min-w-0 p-6 sm:p-7 flex flex-col gap-[18px]">
+        {/* Unified Page Header for Overview, Posts, Queue */}
+        {(activeTab === 'overview' || activeTab === 'posts' || activeTab === 'queue') && (
+          <header className="flex flex-wrap items-end justify-between gap-3.5">
+            <div>
+              <h1 className="text-2xl font-bold leading-[1.3] text-[#26261f]">
+                {activeTab === 'overview' && 'نظرة عامة'}
+                {activeTab === 'posts' && 'سجل المشاركات'}
+                {activeTab === 'queue' && 'طابور المراجعة'}
+              </h1>
+              <p className="text-[13px] text-[#7a7767] mt-1">
+                {activeTab === 'overview' && 'ملخص سريع لما يحتاج انتباهك'}
+                {activeTab === 'posts' && 'إدارة وتصفية جميع مشاركات الطلاب والتحكم بحالتها'}
+                {activeTab === 'queue' && 'المشاركات المعلّقة التي تحتاج قرار الإدارة لنشرها أو رفضها'}
+              </p>
             </div>
 
-            {/* Desktop Posts Table */}
-            {filteredPosts.length === 0 ? (
-              <div className="rounded-3xl border border-[#2B2A26]/10 bg-white/70 p-12 text-center paper-shadow">
-                <FileText className="mx-auto mb-3 h-10 w-10 text-[#6E6B63]/40" />
-                <h3 className="font-display text-lg text-[#2B2A26]">لا توجد مشاركات مطابقة للبحث</h3>
-                <p className="text-xs text-[#6E6B63] mt-1">جرّب تغيير عبارة البحث أو الفلتر أعلاه.</p>
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-3xl border border-[#2B2A26]/10 bg-white paper-shadow">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#2B2A26]/10 bg-[#F6F1E7]/60 text-xs font-display text-[#6E6B63]">
-                        <th className="py-4 px-5">الكاتب والفصل</th>
-                        <th className="py-4 px-4">الفئة</th>
-                        <th className="py-4 px-5 max-w-md">نص المنشور</th>
-                        <th className="py-4 px-4">مواصفات الجهاز</th>
-                        <th className="py-4 px-3 text-center">الإعجابات</th>
-                        <th className="py-4 px-4 text-center">الحالة</th>
-                        <th className="py-4 px-5 text-left">الإجراءات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#2B2A26]/8 text-sm">
-                      {filteredPosts.map((post) => (
-                        <tr
-                          key={post.id}
-                          className="hover:bg-[#F6F1E7]/30 transition group"
-                        >
-                          {/* Author & Class */}
-                          <td className="py-4 px-5">
-                            <div className="font-bold text-[#2B2A26]">{post.author_name}</div>
-                            {post.class_code && (
-                              <span className="inline-block mt-0.5 rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
-                                فصل {post.class_code}
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Category Badge */}
-                          <td className="py-4 px-4">
-                            <span
-                              className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                                post.category === 'lost'
-                                  ? 'bg-[#F9ECC7] text-[#8C5A0A]'
-                                  : post.category === 'complaint'
-                                  ? 'bg-[#FCECE6] text-[#964028]'
-                                  : 'bg-[#EFF6EC] text-[#446636]'
-                              }`}
-                            >
-                              {post.category === 'lost'
-                                ? 'مفقودات'
-                                : post.category === 'complaint'
-                                ? 'شكوى'
-                                : 'اقتراح'}
-                            </span>
-                          </td>
-
-                          {/* Body text */}
-                          <td className="py-4 px-5 max-w-md">
-                            <p className="line-clamp-2 text-xs leading-relaxed text-[#2B2A26]" title={post.body}>
-                              {post.body}
-                            </p>
-                            <span className="text-[10px] text-[#6E6B63] block mt-1 font-mono">
-                              {format24hDateTime(post.created_at)}
-                            </span>
-                          </td>
-
-                          {/* Device Info */}
-                          <td className="py-4 px-4 text-xs text-[#6E6B63]">
-                            <div className="flex items-center gap-1 text-[#2B2A26] font-medium">
-                              <Smartphone className="h-3.5 w-3.5 text-[#5B6B3A]" />
-                              <span>{post.phone_model || 'جهاز غير محدد'}</span>
-                            </div>
-                            <span className="font-mono text-[10px] text-[#6E6B63] block mt-0.5">
-                              #{post.short_device_id}
-                            </span>
-                          </td>
-
-                          {/* Likes Count */}
-                          <td className="py-4 px-3 text-center">
-                            <span className="inline-flex items-center gap-1 justify-center font-bold text-xs text-[#E0654B] bg-[#E0654B]/10 px-2.5 py-1 rounded-xl">
-                              <Heart className="h-3 w-3 fill-[#E0654B]" />
-                              <span>{post.likes_count}</span>
-                            </span>
-                          </td>
-
-                          {/* Status & Resolved */}
-                          <td className="py-4 px-4 text-center">
-                            <span
-                              className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
-                                post.status === 'published'
-                                  ? 'bg-[#EFF6EC] text-[#446636] border border-[#5B6B3A]/20'
-                                  : post.status === 'pending_review'
-                                  ? 'bg-[#FFF8DB] text-[#8C5A0A] border border-[#F3E5A5]'
-                                  : 'bg-[#FCECE6] text-[#964028] border border-[#E0654B]/20'
-                              }`}
-                            >
-                              {post.status === 'published'
-                                ? 'منشور'
-                                : post.status === 'pending_review'
-                                ? 'قيد المراجعة'
-                                : 'مرفوض'}
-                            </span>
-                            {post.resolved_at && (
-                              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-[#5B6B3A]/15 text-[#5B6B3A] border border-[#5B6B3A]/25 mt-1">
-                                <Check className="h-2.5 w-2.5 stroke-[2.5]" />
-                                <span>تم الحل</span>
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Actions */}
-                          <td className="py-4 px-5 text-left">
-                            <div className="flex items-center justify-end gap-2">
-                              {/* Toggle Resolved */}
-                              <button
-                                onClick={() => handleTogglePostResolved(post.id, !post.resolved_at)}
-                                className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold transition shadow-xs ${
-                                  post.resolved_at
-                                    ? 'bg-[#5B6B3A] text-white hover:bg-[#47542C]'
-                                    : 'bg-[#5B6B3A]/10 text-[#5B6B3A] hover:bg-[#5B6B3A]/20'
-                                }`}
-                                title="تغيير حالة حل المشاركة"
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                <span>{post.resolved_at ? 'إلغاء تم الحل' : 'تم الحل'}</span>
-                              </button>
-
-                              {/* Block/Unblock device */}
-                              <button
-                                onClick={() => handleToggleBlockDevice(post.device_id)}
-                                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-xs ${
-                                  post.device_can_post === false
-                                    ? 'bg-[#5B6B3A]/15 text-[#5B6B3A] hover:bg-[#5B6B3A]/25'
-                                    : 'bg-[#E0654B]/10 text-[#E0654B] hover:bg-[#E0654B]/20'
-                                }`}
-                                title="التحكم في صلاحية النشر لهذا الجهاز"
-                              >
-                                <Ban className="h-3.5 w-3.5" />
-                                <span>{post.device_can_post === false ? 'فك الحظر' : 'حظر الجهاز'}</span>
-                              </button>
-
-                              {/* Delete Post */}
-                              <button
-                                onClick={() => handleDeletePost(post.id)}
-                                className="rounded-xl p-2 text-[#E0654B] hover:bg-[#E0654B]/15 transition"
-                                title="حذف المنشور نهائياً"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
+            {/* Header Search Input */}
+            <div className="h-11 bg-white border border-[#e7e0d0] rounded-xl px-3 flex-[0_1_340px] min-w-[220px] flex items-center gap-2">
+              <Search className="w-[18px] h-[18px] text-[#7a7767] shrink-0" strokeWidth={1.8} />
+              <input
+                type="text"
+                value={postSearch}
+                onChange={(e) => {
+                  setPostSearch(e.target.value);
+                  if (activeTab === 'overview') setActiveTab('posts');
+                }}
+                placeholder="ابحث بالاسم، الفصل، النص، أو الجهاز..."
+                className="w-full bg-transparent border-0 outline-none text-sm text-[#26261f] placeholder:text-[#9a9684]"
+              />
+              {postSearch && (
+                <button
+                  type="button"
+                  onClick={() => setPostSearch('')}
+                  className="text-[#9a9684] hover:text-[#26261f] text-xs cursor-pointer"
+                >
+                  مسح
+                </button>
+              )}
+            </div>
+          </header>
         )}
 
         {/* =================================================================== */}
-        {/* TAB 2: REVIEW QUEUE (AI Flagged Posts) - DESKTOP CARDS             */}
+        {/* OVERVIEW PAGE                                                       */}
         {/* =================================================================== */}
-        {activeTab === 'queue' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-2xl text-[#2B2A26]">
-                  طابور المراجعة الإدارية والرقابة الذكية ({pendingPosts.length})
-                </h2>
-                <p className="text-sm text-[#6E6B63] mt-1">
-                  المشاركات المحتجزة آلياً بواسطة Gemini AI أو الفلتر المحلي بانتظار قرارك النهائي بالنشر أو الرفض.
-                </p>
-              </div>
-            </div>
+        {activeTab === 'overview' && (
+          <div className="flex flex-col gap-[18px]">
+            {/* A) Numbers Strip */}
+            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden">
+              {/* Cell 1: Total posts */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('posts');
+                  setPostStatusFilter('all');
+                  setPostCategoryFilter('all');
+                }}
+                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-[13px] text-[#7a7767]">إجمالي المشاركات</span>
+                <span className="text-4xl font-bold leading-[1.1] text-[#26261f]">
+                  {posts.length}
+                </span>
+                <span className="text-xs text-[#9a9684]">
+                  {publishedPosts.length} منشورة · {rejectedPosts.length} مرفوضة
+                </span>
+              </button>
 
-            {pendingPosts.length === 0 ? (
-              <div className="rounded-3xl border border-[#5B6B3A]/30 bg-[#EFF6EC] p-12 text-center paper-shadow">
-                <CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-[#5B6B3A]" />
-                <h3 className="font-display text-xl text-[#2B2A26]">طابور المراجعة خالٍ تماماً!</h3>
-                <p className="text-sm text-[#446636] mt-1">
-                  كافة المشاركات الجديدة تمت معالجتها واللوحة المدرسية نظيفة وآمنة.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {pendingPosts.map((post) => (
-                  <div
-                    key={post.id}
-                    className="flex flex-col justify-between rounded-3xl border-2 border-[#D49228]/40 bg-[#FFFDF9] p-6 paper-shadow space-y-4"
-                  >
-                    <div>
-                      {/* Top Header */}
-                      <div className="flex items-start justify-between gap-3 mb-3">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-base text-[#2B2A26]">
-                              {post.author_name}
-                            </span>
-                            {post.class_code && (
-                              <span className="rounded-md bg-[#5B6B3A]/10 px-2 py-0.5 text-xs font-bold text-[#5B6B3A]">
-                                فصل {post.class_code}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[#6E6B63] mt-1 flex items-center gap-2">
-                            <span className="flex items-center gap-1">
-                              <Smartphone className="h-3 w-3 text-[#5B6B3A]" />
-                              <span>{post.phone_model}</span>
-                            </span>
-                            <span>•</span>
-                            <span className="font-mono">#{post.short_device_id}</span>
-                            <span>•</span>
-                            <span className="font-mono">{format24hTimeOnly(post.created_at)}</span>
-                          </p>
+              {/* Cell 2: Review queue */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('queue')}
+                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-[13px] text-[#7a7767]">طابور المراجعة</span>
+                <span
+                  className={`text-4xl font-bold leading-[1.1] ${
+                    pendingPosts.length > 0 ? 'text-[#c0392b]' : 'text-[#26261f]'
+                  }`}
+                >
+                  {pendingPosts.length}
+                </span>
+                <span className="text-xs text-[#9a9684]">
+                  {pendingPosts.length > 0 ? 'تحتاج قرارك' : 'لا شيء معلّق'}
+                </span>
+              </button>
+
+              {/* Cell 3: Blocked devices */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('blocked')}
+                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-[13px] text-[#7a7767]">الأجهزة المحظورة</span>
+                <span
+                  className={`text-4xl font-bold leading-[1.1] ${
+                    blockedDevices.length > 0 ? 'text-[#c0392b]' : 'text-[#26261f]'
+                  }`}
+                >
+                  {blockedDevices.length}
+                </span>
+                <span className="text-xs text-[#9a9684]">مقيدة من النشر</span>
+              </button>
+
+              {/* Cell 4: Classes & QR */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('classes')}
+                className="flex-[1_1_200px] bg-white p-5 px-[22px] flex flex-col gap-1 text-start cursor-pointer border-0 outline-none hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-[13px] text-[#7a7767]">الفصول وبوسترات QR</span>
+                <span className="text-4xl font-bold leading-[1.1] text-[#26261f]">
+                  {classes.length}
+                </span>
+                <span className="text-xs text-[#9a9684]">أكواد جاهزة للطباعة</span>
+              </button>
+            </section>
+
+            {/* B) Two Columns */}
+            <section className="flex flex-wrap gap-[18px] items-stretch">
+              {/* B1: بانتظار قرارك */}
+              <div className="flex-[1.6_1_440px] bg-white border border-[#e7e0d0] rounded-2xl overflow-hidden flex flex-col">
+                <div className="p-4 px-5 border-b border-[#efe9db] flex items-center justify-between">
+                  <h2 className="text-base font-bold text-[#26261f]">بانتظار قرارك</h2>
+                  <span className="text-xs text-[#7a7767]">
+                    {pendingPosts.length} مشاركات
+                  </span>
+                </div>
+
+                {pendingPosts.length === 0 ? (
+                  <div className="p-14 text-center text-sm text-[#7a7767]">
+                    لا شيء بانتظار قرارك
+                  </div>
+                ) : (
+                  <div className="flex flex-col divide-y divide-[#efe9db]">
+                    {pendingPosts.slice(0, 6).map((post) => (
+                      <div key={post.id} className="p-4.5 px-5 flex flex-col gap-2.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <CategoryPill category={post.category} />
+                          <span className="text-[15px] font-bold text-[#26261f]">
+                            {post.author_name}
+                          </span>
+                          <span className="text-xs text-[#7a7767]">
+                            فصل {post.class_name || post.class_code || 'عام'}
+                          </span>
+                          <span className="ms-auto text-xs text-[#9a9684]">
+                            {format24hDateTime(post.created_at)} · {post.phone_model || 'جهاز مدرسي'}
+                          </span>
                         </div>
 
-                        <span className="rounded-full bg-[#FFF8DB] px-3 py-1 text-xs font-bold text-[#8C5A0A] border border-[#F3E5A5]">
-                          موقوف للمراجعة
-                        </span>
+                        <div className="bg-[#f5f0e6] rounded-[10px] p-3 px-3.5 text-[15px] leading-[1.7] text-[#26261f]">
+                          {post.body}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateStatus(post.id, 'published')}
+                            className="h-9 px-3.5 bg-[#56672f] hover:bg-[#44521f] text-white text-[13px] font-semibold rounded-[10px] flex items-center gap-1.5 transition-colors cursor-pointer border-0"
+                          >
+                            <Check className="w-[15px] h-[15px]" strokeWidth={2} />
+                            <span>اعتماد ونشر</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateStatus(post.id, 'rejected')}
+                            className="h-9 px-3.5 bg-[#f0e6e4] hover:bg-[#e7d5d2] text-[#8a3a30] text-[13px] font-semibold rounded-[10px] flex items-center gap-1.5 transition-colors cursor-pointer border-0"
+                          >
+                            <XCircle className="w-[15px] h-[15px]" strokeWidth={1.8} />
+                            <span>رفض</span>
+                          </button>
+
+                          {post.device_can_post === false ? (
+                            <button
+                              type="button"
+                              onClick={() => post.device_id && handleUnblockDevice(post.device_id)}
+                              className="h-9 px-3.5 bg-white border border-[#d8d0bc] text-[#26261f] text-[13px] font-semibold rounded-[10px] hover:bg-[#f5f0e6] transition-colors cursor-pointer"
+                            >
+                              فك الحظر
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                post.device_id &&
+                                openBlockModal({
+                                  id: post.device_id,
+                                  studentName: post.author_name,
+                                  className: post.class_name || post.class_code,
+                                  userAgent: post.phone_model,
+                                })
+                              }
+                              className="h-9 px-3.5 bg-[#fbe9e6] border border-[#f0c4be] text-[#a8332a] text-[13px] font-semibold rounded-[10px] hover:bg-[#f8d7d2] transition-colors cursor-pointer"
+                            >
+                              حظر الجهاز
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPostId(post.id);
+                              setActiveTab('posts');
+                            }}
+                            className="ms-auto text-[13px] font-semibold text-[#44521f] hover:underline bg-transparent border-0 cursor-pointer"
+                          >
+                            فتح التفاصيل
+                          </button>
+                        </div>
                       </div>
-
-                      {/* Post Content */}
-                      <div className="rounded-2xl border border-[#E0654B]/20 bg-[#FCECE6]/60 p-4 text-sm leading-relaxed text-[#2B2A26] font-medium">
-                        {post.body}
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#2B2A26]/10 flex-wrap">
-                      <button
-                        onClick={() => handleToggleBlockDevice(post.device_id)}
-                        className="text-xs font-bold text-[#964028] hover:underline flex items-center gap-1"
-                      >
-                        <Ban className="h-3.5 w-3.5" />
-                        <span>حظر هذا الجهاز</span>
-                      </button>
-
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          onClick={() => handleUpdateStatus(post.id, 'rejected')}
-                          className="flex items-center gap-1.5 rounded-xl border border-[#E0654B]/40 bg-white px-4 py-2 text-xs font-bold text-[#E0654B] hover:bg-[#FCECE6] transition active:scale-95 shadow-xs"
-                        >
-                          <XCircle className="h-4 w-4" />
-                          <span>رفض المنشور</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleUpdateStatus(post.id, 'published')}
-                          className="flex items-center gap-1.5 rounded-xl bg-[#5B6B3A] px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-[#47542C] transition active:scale-95"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>اعتماد ونشر على الحائط</span>
-                        </button>
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            )}
+
+              {/* B2: Right column */}
+              <div className="flex-[1_1_300px] flex flex-col gap-[18px]">
+                {/* Card 1: المشاركات حسب الفئة */}
+                <div className="bg-white border border-[#e7e0d0] rounded-2xl p-4.5 px-5 flex flex-col gap-3.5">
+                  <h2 className="text-base font-bold text-[#26261f]">المشاركات حسب الفئة</h2>
+
+                  <div className="flex flex-col gap-3">
+                    {/* مفقودات */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('posts');
+                        setPostCategoryFilter('lost');
+                        setPostStatusFilter('all');
+                      }}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#8a6a0a] transition-colors">مفقودات</span>
+                        <span className="font-bold text-[#26261f]">{categoryCounts.lost}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#d9a21b] rounded-full transition-all duration-300"
+                          style={{ width: `${(categoryCounts.lost / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+
+                    {/* شكاوى */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('posts');
+                        setPostCategoryFilter('complaint');
+                        setPostStatusFilter('all');
+                      }}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#c0392b] transition-colors">شكاوى</span>
+                        <span className="font-bold text-[#26261f]">{categoryCounts.complaint}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#c0392b] rounded-full transition-all duration-300"
+                          style={{ width: `${(categoryCounts.complaint / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+
+                    {/* مقترحات */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('posts');
+                        setPostCategoryFilter('suggestion');
+                        setPostStatusFilter('all');
+                      }}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#56672f] transition-colors">مقترحات</span>
+                        <span className="font-bold text-[#26261f]">{categoryCounts.suggestion}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#56672f] rounded-full transition-all duration-300"
+                          style={{ width: `${(categoryCounts.suggestion / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Card 2: المشاركات حسب الحالة */}
+                <div className="bg-white border border-[#e7e0d0] rounded-2xl p-4.5 px-5 flex flex-col gap-3.5">
+                  <h2 className="text-base font-bold text-[#26261f]">المشاركات حسب الحالة</h2>
+
+                  <div className="flex flex-col gap-3">
+                    {/* منشور */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('posts');
+                        setPostStatusFilter('published');
+                        setPostCategoryFilter('all');
+                      }}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#44521f] transition-colors">منشور</span>
+                        <span className="font-bold text-[#26261f]">{publishedPosts.length}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#56672f] rounded-full transition-all duration-300"
+                          style={{ width: `${(publishedPosts.length / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+
+                    {/* قيد المراجعة */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('queue')}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#8a6a0a] transition-colors">قيد المراجعة</span>
+                        <span className="font-bold text-[#26261f]">{pendingPosts.length}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#d9a21b] rounded-full transition-all duration-300"
+                          style={{ width: `${(pendingPosts.length / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+
+                    {/* مرفوض */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('posts');
+                        setPostStatusFilter('rejected');
+                        setPostCategoryFilter('all');
+                      }}
+                      className="w-full text-start bg-transparent border-0 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between text-[13px] mb-1">
+                        <span className="text-[#26261f] group-hover:text-[#c0392b] transition-colors">مرفوض</span>
+                        <span className="font-bold text-[#26261f]">{rejectedPosts.length}</span>
+                      </div>
+                      <div className="h-2 w-full bg-[#efe9db] rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#c0392b] rounded-full transition-all duration-300"
+                          style={{ width: `${(rejectedPosts.length / (posts.length || 1)) * 100}%` }}
+                        />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* C) Content Strip */}
+            <section className="flex flex-wrap gap-px bg-[#e7e0d0] border border-[#e7e0d0] rounded-2xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-sm font-semibold text-[#26261f]">الفعاليات</span>
+                <span className="text-[13px] text-[#7a7767]">{events.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('news')}
+                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-sm font-semibold text-[#26261f]">الأخبار الإدارية</span>
+                <span className="text-[13px] text-[#7a7767]">{newsList.length}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('classes')}
+                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-sm font-semibold text-[#26261f]">الفصول وبوسترات QR</span>
+                <span className="text-[13px] text-[#7a7767]">{classes.length}</span>
+              </button>
+
+              {adminUser?.role === 'owner' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admins')}
+                  className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+                >
+                  <span className="text-sm font-semibold text-[#26261f]">المشرفون</span>
+                  <span className="text-[13px] text-[#7a7767]">{adminUsers.length}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="flex-[1_1_180px] bg-white p-4 px-5 flex items-center justify-between border-0 cursor-pointer hover:bg-[#f5f0e6]/40 transition-colors"
+              >
+                <span className="text-sm font-semibold text-[#26261f]">إعدادات المدرسة</span>
+                <span className="text-[13px] text-[#7a7767]"></span>
+              </button>
+            </section>
           </div>
         )}
 
         {/* =================================================================== */}
-        {/* TAB: BLOCKED DEVICES (NEW MANAGEMENT VIEW)                           */}
+        {/* SUBMISSIONS LOG & REVIEW QUEUE (LIST + DETAIL PATTERN)              */}
         {/* =================================================================== */}
-        {activeTab === 'blocked' && (
+        {(activeTab === 'posts' || activeTab === 'queue') && (
+          <div className="flex flex-col gap-4">
+            {/* Filter Chips Row */}
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2.5">
+              {/* Category Chips */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs text-[#7a7767] me-1">الفئة:</span>
+                {[
+                  { id: 'all', label: 'الكل' },
+                  { id: 'lost', label: 'مفقودات' },
+                  { id: 'complaint', label: 'شكاوى' },
+                  { id: 'suggestion', label: 'مقترحات' },
+                ].map((chip) => {
+                  const isActive = postCategoryFilter === chip.id;
+                  return (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setPostCategoryFilter(chip.id)}
+                      className={`h-8 px-3.5 rounded-full text-[13px] transition-colors cursor-pointer border ${
+                        isActive
+                          ? 'bg-[#26261f] border-[#26261f] text-white font-semibold'
+                          : 'bg-white border-[#e7e0d0] text-[#4a4a3e] hover:bg-[#f5f0e6]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Status Chips (Shown on posts tab) */}
+              {activeTab === 'posts' && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs text-[#7a7767] me-1">الحالة:</span>
+                  {[
+                    { id: 'all', label: 'الكل' },
+                    { id: 'pending_review', label: 'قيد المراجعة' },
+                    { id: 'published', label: 'منشور' },
+                    { id: 'rejected', label: 'مرفوض' },
+                  ].map((chip) => {
+                    const isActive = postStatusFilter === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setPostStatusFilter(chip.id)}
+                        className={`h-8 px-3.5 rounded-full text-[13px] transition-colors cursor-pointer border ${
+                          isActive
+                            ? 'bg-[#26261f] border-[#26261f] text-white font-semibold'
+                            : 'bg-white border-[#e7e0d0] text-[#4a4a3e] hover:bg-[#f5f0e6]'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* List + Detail Container */}
+            <div className="flex flex-wrap gap-[18px] items-start">
+              {/* LIST CARD */}
+              <div className="flex-[1.3_1_380px] bg-white border border-[#e7e0d0] rounded-2xl overflow-hidden">
+                {filteredPosts.length === 0 ? (
+                  <div className="p-12 text-center text-sm text-[#7a7767]">
+                    لا توجد مشاركات مطابقة للبحث أو التصفية
+                  </div>
+                ) : (
+                  <div className="flex flex-col divide-y divide-[#efe9db]">
+                    {filteredPosts.map((post) => {
+                      const isSelected = selectedPost?.id === post.id;
+                      return (
+                        <button
+                          key={post.id}
+                          type="button"
+                          onClick={() => setSelectedPostId(post.id)}
+                          className={`w-full text-start p-3.5 px-4.5 flex flex-col gap-1 transition-colors cursor-pointer border-0 outline-none border-inline-end-[3px] ${
+                            isSelected
+                              ? 'bg-[#f1f4e6] border-inline-end-[#56672f]'
+                              : 'bg-transparent border-inline-end-transparent hover:bg-[#f5f0e6]/50'
+                          }`}
+                        >
+                          {/* Line 1: Category pill, author, class, status dot + label */}
+                          <div className="flex items-center gap-2">
+                            <CategoryPill category={post.category} />
+                            <span className="text-sm font-bold text-[#26261f]">
+                              {post.author_name}
+                            </span>
+                            <span className="text-xs text-[#7a7767]">
+                              فصل {post.class_name || post.class_code || 'عام'}
+                            </span>
+                            <div className="ms-auto flex items-center gap-1.5">
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                  post.status === 'published'
+                                    ? 'bg-[#56672f]'
+                                    : post.status === 'pending_review'
+                                    ? 'bg-[#d9a21b]'
+                                    : 'bg-[#c0392b]'
+                                }`}
+                              />
+                              <span className="text-xs text-[#7a7767]">
+                                {post.status === 'published' && 'منشور'}
+                                {post.status === 'pending_review' && 'قيد المراجعة'}
+                                {post.status === 'rejected' && 'مرفوض'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Line 2: post text single line with ellipsis */}
+                          <div className="text-sm text-[#26261f] truncate w-full">
+                            {post.body}
+                          </div>
+
+                          {/* Line 3: date · device */}
+                          <div className="text-xs text-[#9a9684]">
+                            {format24hDateTime(post.created_at)} · {post.phone_model || 'جهاز مدرسي'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* DETAIL CARD */}
+              <div className="flex-[1_1_320px] bg-white border border-[#e7e0d0] rounded-2xl p-[22px] flex flex-col gap-[18px] sticky top-5">
+                {selectedPost ? (
+                  <>
+                    {/* Top: Category + Status + Resolved pill + Date */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <CategoryPill category={selectedPost.category} />
+                      <StatusPill status={selectedPost.status} />
+                      {selectedPost.resolved_at && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e5ecd3] text-[#44521f]">
+                          تم الحل
+                        </span>
+                      )}
+                      <span className="ms-auto text-xs text-[#7a7767]">
+                        {format24hDateTime(selectedPost.created_at)}
+                      </span>
+                    </div>
+
+                    {/* Author & Class */}
+                    <div>
+                      <h2 className="text-xl font-bold text-[#26261f]">
+                        {selectedPost.author_name}
+                      </h2>
+                      <p className="text-[13px] text-[#7a7767] mt-0.5">
+                        فصل {selectedPost.class_name || selectedPost.class_code || 'عام'}
+                      </p>
+                    </div>
+
+                    {/* Post Text Block */}
+                    <div className="bg-[#f5f0e6] rounded-xl p-4 text-base leading-[1.8] text-[#26261f]">
+                      {selectedPost.body}
+                    </div>
+
+                    {/* 2-column Metadata Grid */}
+                    <div className="grid grid-cols-2 gap-x-4.5 gap-y-3.5">
+                      <div>
+                        <span className="block text-xs text-[#7a7767]">الجهاز</span>
+                        <span className="text-[13px] font-semibold text-[#26261f]">
+                          {selectedPost.phone_model || 'غير محدد'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-[#7a7767]">المعرّف</span>
+                        <span className="text-[13px] font-semibold font-mono text-[#26261f]" dir="ltr">
+                          {selectedPost.short_device_id || selectedPost.device_id?.substring(0, 10) || 'غير محدد'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-[#7a7767]">الإعجابات</span>
+                        <span className="text-[13px] font-semibold text-[#26261f]">
+                          {selectedPost.likes_count || 0}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-[#7a7767]">حالة الجهاز</span>
+                        <span
+                          className={`text-[13px] font-semibold ${
+                            selectedPost.device_can_post === false
+                              ? 'text-[#c0392b]'
+                              : 'text-[#44521f]'
+                          }`}
+                        >
+                          {selectedPost.device_can_post === false ? 'محظور من النشر' : 'مسموح له بالنشر'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Action Row */}
+                    <div className="border-t border-[#efe9db] pt-4 flex items-center gap-2 flex-wrap">
+                      {/* Approval buttons if pending */}
+                      {selectedPost.status === 'pending_review' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateStatus(selectedPost.id, 'published')}
+                            className="h-10 px-4 bg-[#56672f] hover:bg-[#44521f] text-white text-sm font-semibold rounded-[10px] flex items-center gap-1.5 transition-colors cursor-pointer border-0"
+                          >
+                            <Check className="w-4 h-4" strokeWidth={2} />
+                            <span>اعتماد ونشر</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateStatus(selectedPost.id, 'rejected')}
+                            className="h-10 px-4 bg-[#f0e6e4] hover:bg-[#e7d5d2] text-[#8a3a30] text-sm font-semibold rounded-[10px] flex items-center gap-1.5 transition-colors cursor-pointer border-0"
+                          >
+                            <XCircle className="w-4 h-4" strokeWidth={1.8} />
+                            <span>رفض</span>
+                          </button>
+                        </>
+                      )}
+
+                      {/* تم الحل / إلغاء الحل */}
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePostResolved(selectedPost.id, !Boolean(selectedPost.resolved_at))}
+                        className={`h-10 px-4 text-sm font-semibold rounded-[10px] transition-colors cursor-pointer ${
+                          selectedPost.resolved_at
+                            ? 'bg-white border border-[#e7e0d0] text-[#4a4a3e] hover:bg-[#f5f0e6]'
+                            : 'bg-[#56672f] hover:bg-[#44521f] text-white border-0'
+                        }`}
+                      >
+                        {selectedPost.resolved_at ? 'إلغاء الحل' : 'تم الحل'}
+                      </button>
+
+                      {/* حظر الجهاز / فك الحظر */}
+                      {selectedPost.device_can_post === false ? (
+                        <button
+                          type="button"
+                          onClick={() => selectedPost.device_id && handleUnblockDevice(selectedPost.device_id)}
+                          className="h-10 px-3.5 bg-white border border-[#e7e0d0] text-[#26261f] text-[13px] font-semibold rounded-[10px] hover:bg-[#f5f0e6] transition-colors cursor-pointer"
+                        >
+                          فك الحظر
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            selectedPost.device_id &&
+                            openBlockModal({
+                              id: selectedPost.device_id,
+                              studentName: selectedPost.author_name,
+                              className: selectedPost.class_name || selectedPost.class_code,
+                              userAgent: selectedPost.phone_model,
+                            })
+                          }
+                          className="h-10 px-3.5 bg-[#fbe9e6] border border-[#f0c4be] text-[#a8332a] text-[13px] font-semibold rounded-[10px] hover:bg-[#f8d7d2] transition-colors cursor-pointer"
+                        >
+                          حظر الجهاز
+                        </button>
+                      )}
+
+                      {/* حذف */}
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(selectedPost.id)}
+                        className="ms-auto flex items-center gap-1.5 text-[13px] font-semibold text-[#c0392b] hover:text-[#962d22] bg-transparent border-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                        <span>حذف</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-12 text-center text-sm text-[#7a7767]">
+                    اختر مشاركة من القائمة لعرض تفاصيلها
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =================================================================== */}
+        {/* UNTOUCHED INNER PAGES (Placed directly inside the new shell)       */}
+        {/* =================================================================== */}
+
+
+{activeTab === 'blocked' && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
@@ -1456,10 +1888,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 3: EVENTS MANAGEMENT - DESKTOP 3-COL GRID                       */}
-        {/* =================================================================== */}
-        {activeTab === 'events' && (
+{activeTab === 'events' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -1554,10 +1983,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 4: NEWS MANAGEMENT - DESKTOP 2-COL GRID                        */}
-        {/* =================================================================== */}
-        {activeTab === 'news' && (
+{activeTab === 'news' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -1634,10 +2060,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 5: CLASSES & PRINT POSTERS - DESKTOP 4-COL GRID                 */}
-        {/* =================================================================== */}
-        {activeTab === 'classes' && (
+{activeTab === 'classes' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -1704,10 +2127,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 6: ADMINS (OWNER ONLY) - DESKTOP TABLE                         */}
-        {/* =================================================================== */}
-        {activeTab === 'admins' && adminUser.role === 'owner' && (
+{activeTab === 'admins' && adminUser.role === 'owner' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
@@ -1796,10 +2216,7 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* TAB 7: SCHOOL SETTINGS - DESKTOP MULTI-COLUMN                       */}
-        {/* =================================================================== */}
-        {activeTab === 'settings' && (
+{activeTab === 'settings' && (
           <div className="space-y-6">
             <div>
               <h2 className="font-display text-2xl text-[#2B2A26]">
@@ -1924,12 +2341,10 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         )}
+
       </main>
 
-      {/* ===================================================================== */}
-      {/* MODAL: BLOCK DEVICE WITH REASON                                      */}
-      {/* ===================================================================== */}
-      {isBlockModalOpen && targetDeviceForBlock && (
+{isBlockModalOpen && targetDeviceForBlock && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in">
           <div className="relative w-full max-w-lg bg-[#FAF7F0] border border-[#2B2A26]/10 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 animate-in zoom-in-95">
             <div className="flex items-start justify-between border-b border-[#2B2A26]/10 pb-4">
